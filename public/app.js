@@ -43,7 +43,7 @@ async function loadDatabases() {
 }
 
 function getCleanDigits(str) {
-  return String(str).replace(/[^0-9]/g, ''); 
+  return String(str).replace(/[^0-9]/g, '');
 }
 
 $("wagon_no").addEventListener("input", (e) => {
@@ -55,7 +55,7 @@ $("wagon_no").addEventListener("input", (e) => {
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
-    $("revision_date").value = ""; 
+    $("revision_date").value = "";
   }
 
   if (cleanInput.length >= 3) {
@@ -79,31 +79,30 @@ function gcuSelect(value, idx) {
 function renderBefore() {
   const tb = $("beforeTable").querySelector("tbody");
   if (!tb) return;
-  
+
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
       <td><input type="tel" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
       <td>${gcuSelect(r.reason, i)}</td>
     </tr>`).join("");
-  
+
   tb.querySelectorAll(".before-input").forEach(inp => {
     inp.oninput = e => {
       const i = +e.target.dataset.i;
       const val = e.target.value;
       beforeData[i].number = val;
-      
-      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) input`);
-      if (afterInput) {
-        if (!afterData[i].number || afterData[i].number === beforeData[i].number.slice(0, -1) || afterData[i].number === val) {
-          afterData[i].number = val;
-          afterInput.value = val; 
-          updateAfterStatus(i);
-        }
+
+      // If the After field is "untouched" (still matches the old before value, or empty), mirror the full new value.
+      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .after-input`);
+      if (afterInput && afterInput.dataset.touched !== "true") {
+        afterData[i].number = val;
+        afterInput.value = val;
+        updateAfterStatus(i);
       }
     };
   });
-  
+
   tb.querySelectorAll("select").forEach(sel => {
     sel.onchange = e => {
       beforeData[+e.target.dataset.i].reason = e.target.value;
@@ -136,16 +135,39 @@ function renderAfter() {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Tap to change..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
-  
+
   tb.querySelectorAll(".after-input").forEach(inp => {
+    // On focus: if this field is holding the auto-copied value, clear it so user can type immediately
+    inp.onfocus = e => {
+      const i = +e.target.dataset.i;
+      if (e.target.dataset.touched !== "true" && e.target.value.trim() === beforeData[i].number.trim() && e.target.value !== "") {
+        e.target.dataset.prevValue = e.target.value; // remember for blur-restore
+        e.target.value = "";
+      }
+    };
+
+    // On input: mark as touched and save
     inp.oninput = e => {
       const i = +e.target.dataset.i;
+      e.target.dataset.touched = "true";
       afterData[i].number = e.target.value;
       updateAfterStatus(i);
+    };
+
+    // On blur: if the user tapped out without typing, restore the copied value
+    inp.onblur = e => {
+      const i = +e.target.dataset.i;
+      if (e.target.value.trim() === "" && e.target.dataset.prevValue !== undefined) {
+        e.target.value = e.target.dataset.prevValue;
+        afterData[i].number = e.target.dataset.prevValue;
+        e.target.dataset.touched = "false";
+        delete e.target.dataset.prevValue;
+        updateAfterStatus(i);
+      }
     };
   });
 }
@@ -160,7 +182,7 @@ function renderBrake() {
       <td><input type="date" data-i="${i}" data-f="date" value="${r.date}" /></td>
       <td><input type="text" data-i="${i}" data-f="comments" value="${escapeAttr(r.comments)}" /></td>
     </tr>`).join("");
-    
+
   tb.querySelectorAll("input").forEach(inp => {
     inp.oninput = e => {
       brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value;
@@ -195,7 +217,7 @@ function fillForm(rec) {
   $("technician2").value = rec.technician2 || "";
 
   const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
-  
+
   const bArr = parse(rec.before_wheelsets);
   const aArr = parse(rec.after_wheelsets);
   const brArr = parse(rec.brake_equipment);
@@ -205,16 +227,23 @@ function fillForm(rec) {
   brakeData  = BRAKE_ITEMS.map((it, i) => brArr[i] || { item: it, date: "", comments: "" });
 
   renderBefore(); renderAfter(); renderBrake();
+
+  // Pre-touch after fields that differ from before (they are intentional changes)
+  document.querySelectorAll("#afterTable .after-input").forEach((el, i) => {
+    if (afterData[i].number.trim() !== beforeData[i].number.trim() && afterData[i].number.trim() !== "") {
+      el.dataset.touched = "true";
+    }
+  });
 }
 
 function resetForm() {
   currentId = null;
   ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"].forEach(id => $(id).value = "");
-  
+
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
-  
+
   renderBefore(); renderAfter(); renderBrake();
   $("saveMsg").textContent = "";
 }
@@ -223,7 +252,7 @@ async function saveRecord() {
   const body = collectForm();
   const url = currentId ? `/api/records/${currentId}` : "/api/records";
   const method = currentId ? "PUT" : "POST";
-  
+
   try {
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json();
@@ -274,6 +303,5 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
-// Init
 resetForm();
 loadDatabases();
