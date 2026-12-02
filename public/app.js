@@ -19,6 +19,25 @@ let wheelsetsDB = [];
 const $ = id => document.getElementById(id);
 const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
+// ---------- AUTH SESSION CHECK ----------
+(async () => {
+  try {
+    const r = await fetch("/api/users");
+    if (r.status === 401) { 
+      window.location.href = "/login.html"; 
+      return; 
+    }
+    if (r.ok) {
+      // User is authenticated and is an admin
+      const adminBtn = document.getElementById("adminBtn");
+      if (adminBtn) adminBtn.style.display = "inline-block";
+    }
+  } catch {
+    window.location.href = "/login.html";
+  }
+})();
+
+// ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
     const wRes = await fetch('wagons.csv');
@@ -93,7 +112,6 @@ function renderBefore() {
       const val = e.target.value;
       beforeData[i].number = val;
 
-      // If the After field is "untouched" (still matches the old before value, or empty), mirror the full new value.
       const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .after-input`);
       if (afterInput && afterInput.dataset.touched !== "true") {
         afterData[i].number = val;
@@ -141,16 +159,14 @@ function renderAfter() {
   }).join("");
 
   tb.querySelectorAll(".after-input").forEach(inp => {
-    // On focus: if this field is holding the auto-copied value, clear it so user can type immediately
     inp.onfocus = e => {
       const i = +e.target.dataset.i;
       if (e.target.dataset.touched !== "true" && e.target.value.trim() === beforeData[i].number.trim() && e.target.value !== "") {
-        e.target.dataset.prevValue = e.target.value; // remember for blur-restore
+        e.target.dataset.prevValue = e.target.value;
         e.target.value = "";
       }
     };
 
-    // On input: mark as touched and save
     inp.oninput = e => {
       const i = +e.target.dataset.i;
       e.target.dataset.touched = "true";
@@ -158,7 +174,6 @@ function renderAfter() {
       updateAfterStatus(i);
     };
 
-    // On blur: if the user tapped out without typing, restore the copied value
     inp.onblur = e => {
       const i = +e.target.dataset.i;
       if (e.target.value.trim() === "" && e.target.dataset.prevValue !== undefined) {
@@ -217,7 +232,6 @@ function fillForm(rec) {
   $("technician2").value = rec.technician2 || "";
 
   const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
-
   const bArr = parse(rec.before_wheelsets);
   const aArr = parse(rec.after_wheelsets);
   const brArr = parse(rec.brake_equipment);
@@ -228,7 +242,6 @@ function fillForm(rec) {
 
   renderBefore(); renderAfter(); renderBrake();
 
-  // Pre-touch after fields that differ from before (they are intentional changes)
   document.querySelectorAll("#afterTable .after-input").forEach((el, i) => {
     if (afterData[i].number.trim() !== beforeData[i].number.trim() && afterData[i].number.trim() !== "") {
       el.dataset.touched = "true";
@@ -239,11 +252,9 @@ function fillForm(rec) {
 function resetForm() {
   currentId = null;
   ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"].forEach(id => $(id).value = "");
-
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
-
   renderBefore(); renderAfter(); renderBrake();
   $("saveMsg").textContent = "";
 }
@@ -252,7 +263,6 @@ async function saveRecord() {
   const body = collectForm();
   const url = currentId ? `/api/records/${currentId}` : "/api/records";
   const method = currentId ? "PUT" : "POST";
-
   try {
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json();
@@ -270,6 +280,7 @@ async function saveRecord() {
 
 async function loadList() {
   const res = await fetch("/api/records");
+  if (res.status === 401) { window.location.href = "/login.html"; return; }
   const rows = await res.json();
   const tb = $("recordsTable").querySelector("tbody");
   tb.innerHTML = rows.map(r => `
@@ -303,5 +314,15 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
+// Logout
+const logoutBtn = document.getElementById("logoutBtn");
+if (logoutBtn) {
+  logoutBtn.onclick = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    window.location.href = "/login.html";
+  };
+}
+
+// Init
 resetForm();
 loadDatabases();
