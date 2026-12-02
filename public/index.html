@@ -27,9 +27,13 @@
     <h2>Record of Wheel Exchanges &amp; Brake Equipment Details</h2>
   </div>
 
+  <!-- Datalists for Autocomplete -->
+  <datalist id="wagonList"></datalist>
+  <datalist id="wheelsetList"></datalist>
+
   <section class="grid-3 card">
     <label>Wagon No.
-      <input id="wagon_no" />
+      <input id="wagon_no" list="wagonList" placeholder="Type last 3 digits..." autocomplete="off" />
     </label>
     <label>Lieu / Location
       <select id="location">
@@ -71,7 +75,7 @@
 
   <section class="card">
     <h2>Position des essieux après l’échange / Position of wheelsets on release</h2>
-    <p class="instruction no-print"><em>Enter the new numbers only for exchanged wheelsets. Unchanged numbers are copied automatically.</em></p>
+    <p class="instruction no-print"><em>Enter new numbers for exchanged wheelsets. Start typing the last 3 digits to search stock. Unchanged numbers copy automatically.</em></p>
     <table class="data-table" id="afterTable">
       <thead>
         <tr>
@@ -114,21 +118,6 @@
       </thead>
       <tbody></tbody>
     </table>
-  </section>
-
-  <section class="card grid-2">
-    <label>Techniciens effectuant des travaux / Technician 1
-      <input id="technician1" />
-    </label>
-    <label>Signature / Initials
-      <input id="tech1_sig" placeholder="Initials" />
-    </label>
-    <label>Techniciens effectuant des travaux / Technician 2
-      <input id="technician2" />
-    </label>
-    <label>Signature / Initials
-      <input id="tech2_sig" placeholder="Initials" />
-    </label>
   </section>
 
   <div class="save-bar no-print">
