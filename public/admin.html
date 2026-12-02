@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Admin - GroupeCAT Wheelset Record</title>
+<link rel="icon" type="image/png" href="logo.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="logo.png" alt="GroupeCAT Logo" class="logo" />
+    <h1>User Administration</h1>
+  </div>
+  <div class="actions">
+    <a href="/" class="btn-link">Back to App</a>
+    <button id="logoutBtn">Logout</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Create User</h2>
+    <div class="grid-3">
+      <label>Username <input id="newUsername" /></label>
+      <label>Password <input id="newPassword" type="password" /></label>
+      <label>Admin?
+        <select id="newIsAdmin">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </label>
+    </div>
+    <button id="createBtn" class="primary">Create User</button>
+    <span id="createMsg"></span>
+  </section>
+
+  <section class="card">
+    <h2>Existing Users</h2>
+    <table class="data-table" id="usersTable">
+      <thead>
+        <tr><th>ID</th><th>Username</th><th>Admin</th><th>Created</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function checkAuth() {
+  const res = await fetch("/api/users");
+  if (res.status === 401) { window.location.href = "/login.html"; return; }
+  if (res.status === 403) { alert("Admin access required"); window.location.href = "/"; return; }
+  const rows = await res.json();
+  renderUsers(rows);
+}
+
+function renderUsers(rows) {
+  const tb = $("usersTable").querySelector("tbody");
+  tb.innerHTML = rows.map(u => `
+    <tr>
+      <td>${u.id}</td>
+      <td>${u.username}</td>
+      <td>${u.is_admin ? "Yes" : "No"}</td>
+      <td>${u.created_at || ""}</td>
+      <td>
+        <button data-reset="${u.id}">Reset Password</button>
+        <button data-del="${u.id}">Delete</button>
+      </td>
+    </tr>`).join("");
+  tb.querySelectorAll("[data-reset]").forEach(b => b.onclick = async () => {
+    const pwd = prompt("Enter new password:");
+    if (!pwd) return;
+    const res = await fetch(`/api/users/${b.dataset.reset}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pwd }),
+    });
+    alert(res.ok ? "Password updated" : "Failed");
+  });
+  tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("Delete this user?")) return;
+    await fetch(`/api/users/${b.dataset.del}`, { method: "DELETE" });
+    checkAuth();
+  });
+}
+
+$("createBtn").onclick = async () => {
+  const msg = $("createMsg");
+  msg.textContent = "";
+  const res = await fetch("/api/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: $("newUsername").value.trim(),
+      password: $("newPassword").value,
+      is_admin: $("newIsAdmin").value === "1",
+    }),
+  });
+  const data = await res.json();
+  if (res.ok) {
+    msg.textContent = "Created ✓";
+    $("newUsername").value = "";
+    $("newPassword").value = "";
+    checkAuth();
+  } else {
+    msg.textContent = data.error || "Failed";
+  }
+};
+
+$("logoutBtn").onclick = async () => {
+  await fetch("/api/logout", { method: "POST" });
+  window.location.href = "/login.html";
+};
+
+checkAuth();
+</script>
+</body>
+</html>
