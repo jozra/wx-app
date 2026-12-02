@@ -21,19 +21,17 @@
 </header>
 
 <main id="formView">
-  <!-- Print Header (Only visible when printing) -->
   <div class="print-header print-only">
     <img src="logo.png" alt="GroupeCAT" style="height: 50px; float: left; margin-right: 20px;">
     <h2>Record of Wheel Exchanges &amp; Brake Equipment Details</h2>
   </div>
 
-  <!-- Datalists for Autocomplete -->
   <datalist id="wagonList"></datalist>
   <datalist id="wheelsetList"></datalist>
 
   <section class="grid-3 card">
     <label>Wagon No.
-      <input id="wagon_no" list="wagonList" placeholder="Type last 3 digits..." autocomplete="off" />
+      <input id="wagon_no" type="tel" list="wagonList" placeholder="Type last 3 digits..." autocomplete="off" />
     </label>
     <label>Lieu / Location
       <select id="location">
@@ -75,7 +73,7 @@
 
   <section class="card">
     <h2>Position des essieux après l’échange / Position of wheelsets on release</h2>
-    <p class="instruction no-print"><em>Enter new numbers for exchanged wheelsets. Start typing the last 3 digits to search stock. Unchanged numbers copy automatically.</em></p>
+    <p class="instruction no-print"><em>Tap a field to clear the copied number and type a new one. Type the last 3 digits to search stock. Tap out to keep the copied number.</em></p>
     <table class="data-table" id="afterTable">
       <thead>
         <tr>
