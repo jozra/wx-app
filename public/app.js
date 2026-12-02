@@ -19,17 +19,23 @@ let wheelsetsDB = [];
 const $ = id => document.getElementById(id);
 const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
-// ---------- AUTH SESSION CHECK ----------
+// ---------- AUTH SESSION CHECK (FIXED) ----------
 (async () => {
   try {
-    const r = await fetch("/api/users");
-    if (r.status === 401) { 
-      window.location.href = "/login.html"; 
-      return; 
+    // We check /api/records instead of /api/users. 
+    // /api/records returns 401 if not logged in, and 200 if logged in.
+    // If logged in, we then try /api/users to see if they are an admin.
+    const r = await fetch("/api/records");
+    if (r.status === 401) {
+      window.location.href = "/login.html";
+      return;
     }
     if (r.ok) {
-      const adminBtn = document.getElementById("adminBtn");
-      if (adminBtn) adminBtn.style.display = "inline-block";
+      const adminCheck = await fetch("/api/users");
+      if (adminCheck.ok) {
+        const adminBtn = document.getElementById("adminBtn");
+        if (adminBtn) adminBtn.style.display = "inline-block";
+      }
     }
   } catch {
     window.location.href = "/login.html";
