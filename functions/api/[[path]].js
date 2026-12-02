@@ -1,4 +1,5 @@
-// Cloudflare Pages Function – handles /api/records and /api/records/:id
+import { getSessionCookie, verifySession } from "./login.js";
+
 export async function onRequest(context) {
   const { request, env, params } = context;
   const url = new URL(request.url);
@@ -13,8 +14,14 @@ export async function onRequest(context) {
 
   if (method === "OPTIONS") return new Response(null, { headers: cors });
 
+  // ---------- AUTH GUARD ----------
+  const session = await verifySession(getSessionCookie(request), env.SESSION_SECRET);
+  if (!session) {
+    return json({ error: "Unauthorized" }, cors, 401);
+  }
+
   try {
-    // GET /api/records  -> list
+    // GET /api/records -> list
     if (pathParts[0] === "records" && !pathParts[1] && method === "GET") {
       const { results } = await env.DB.prepare(
         "SELECT * FROM records ORDER BY created_at DESC"
@@ -39,17 +46,12 @@ export async function onRequest(context) {
           before_wheelsets, after_wheelsets, brake_equipment, technician1, technician2)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
-        body.wagon_no || "",
-        body.location || "",
-        body.revision_date || "",
-        body.entry_date || "",
-        body.exit_date || "",
-        body.workshop || "",
+        body.wagon_no || "", body.location || "", body.revision_date || "",
+        body.entry_date || "", body.exit_date || "", body.workshop || "",
         JSON.stringify(body.before_wheelsets || []),
         JSON.stringify(body.after_wheelsets || []),
         JSON.stringify(body.brake_equipment || []),
-        body.technician1 || "",
-        body.technician2 || ""
+        body.technician1 || "", body.technician2 || ""
       );
       const res = await stmt.run();
       return json({ id: res.meta.last_row_id }, cors, 201);
@@ -63,17 +65,12 @@ export async function onRequest(context) {
           workshop=?, before_wheelsets=?, after_wheelsets=?, brake_equipment=?,
           technician1=?, technician2=?, updated_at=datetime('now') WHERE id=?`
       ).bind(
-        body.wagon_no || "",
-        body.location || "",
-        body.revision_date || "",
-        body.entry_date || "",
-        body.exit_date || "",
-        body.workshop || "",
+        body.wagon_no || "", body.location || "", body.revision_date || "",
+        body.entry_date || "", body.exit_date || "", body.workshop || "",
         JSON.stringify(body.before_wheelsets || []),
         JSON.stringify(body.after_wheelsets || []),
         JSON.stringify(body.brake_equipment || []),
-        body.technician1 || "",
-        body.technician2 || "",
+        body.technician1 || "", body.technician2 || "",
         pathParts[1]
       ).run();
       return json({ ok: true }, cors);
