@@ -14,8 +14,8 @@ let afterData  = AXLES.map(a => ({ axle: a, number: "" }));
 let brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
 
 const $ = id => document.getElementById(id);
+const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
-// ---------- Render tables ----------
 function gcuSelect(value) {
   const opts = ['<option value="">—</option>']
     .concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
@@ -30,10 +30,22 @@ function renderBefore() {
       <td><input data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" /></td>
       <td>${gcuSelect(r.reason).replace('class="gcu-select"', `class="gcu-select" data-i="${i}" data-f="reason"`)}</td>
     </tr>`).join("");
+  
   tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
-    beforeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value;
-    renderAfter();
+    const i = +e.target.dataset.i;
+    beforeData[i][e.target.dataset.f] = e.target.value;
+    // Auto-copy to After table if After is empty or was matching previous Before value
+    if (e.target.dataset.f === "number") {
+      if (!afterData[i].number || afterData[i].number === beforeData[i].number) {
+        afterData[i].number = e.target.value;
+        // Update just the input field to prevent losing focus
+        const afterInput = document.querySelector(`#afterTable tr:nth-child(${i+1}) input`);
+        if (afterInput) afterInput.value = e.target.value;
+        updateAfterStatus(i);
+      }
+    }
   });
+  
   tb.querySelectorAll("select").forEach(sel => sel.onchange = e => {
     beforeData[+e.target.dataset.i].reason = e.target.value;
   });
@@ -47,23 +59,30 @@ function computeStatus(i) {
   return { text: `Exchanged (${b || "∅"} → ${a || "∅"})`, cls: "status-exchanged" };
 }
 
+function updateAfterStatus(i) {
+  const cell = document.querySelector(`#afterTable tr:nth-child(${i+1}) .status-cell`);
+  if (cell) {
+    const s = computeStatus(i);
+    cell.textContent = s.text;
+    cell.className = "status-cell " + s.cls;
+  }
+}
+
 function renderAfter() {
   const tb = $("afterTable").querySelector("tbody");
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input data-i="${i}" value="${escapeAttr(r.number)}" /></td>
+      <td><input data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Auto-filled" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
+  
   tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
-    afterData[+e.target.dataset.i].number = e.target.value;
     const i = +e.target.dataset.i;
-    const cell = e.target.closest("tr").children[2];
-    const s = computeStatus(i);
-    cell.textContent = s.text;
-    cell.className = "status-cell " + s.cls;
+    afterData[i].number = e.target.value;
+    updateAfterStatus(i);
   });
 }
 
@@ -80,9 +99,6 @@ function renderBrake() {
   });
 }
 
-function escapeAttr(s) { return String(s || "").replace(/"/g, "&quot;"); }
-
-// ---------- Form <-> data ----------
 function collectForm() {
   return {
     wagon_no: $("wagon_no").value,
@@ -90,7 +106,7 @@ function collectForm() {
     revision_date: $("revision_date").value,
     entry_date: $("entry_date").value,
     exit_date: $("exit_date").value,
-    workshop: $("workshop").value,
+    workshop: "GroupeCAT UK", // Hardcoded as requested
     before_wheelsets: beforeData,
     after_wheelsets: afterData,
     brake_equipment: brakeData,
@@ -106,26 +122,28 @@ function fillForm(rec) {
   $("revision_date").value = rec.revision_date || "";
   $("entry_date").value = rec.entry_date || "";
   $("exit_date").value = rec.exit_date || "";
-  $("workshop").value = rec.workshop || "";
+  $("workshop").value = "GroupeCAT UK"; 
   $("technician1").value = rec.technician1 || "";
   $("technician2").value = rec.technician2 || "";
 
-  beforeData = normalize(rec.before_wheelsets, AXLES, { axle: a => a, number: "", reason: "" });
-  afterData  = normalize(rec.after_wheelsets,  AXLES, { axle: a => a, number: "" });
-  brakeData  = normalize(rec.brake_equipment, BRAKE_ITEMS, { item: i => i, date: "", comments: "" });
+  const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
+  
+  const bArr = parse(rec.before_wheelsets);
+  const aArr = parse(rec.after_wheelsets);
+  const brArr = parse(rec.brake_equipment);
+
+  beforeData = AXLES.map((a, i) => bArr[i] || { axle: a, number: "", reason: "" });
+  afterData  = AXLES.map((a, i) => aArr[i] || { axle: a, number: "" });
+  brakeData  = BRAKE_ITEMS.map((it, i) => brArr[i] || { item: it, date: "", comments: "" });
 
   renderBefore(); renderAfter(); renderBrake();
 }
 
-function normalize(arr, keys, def) {
-  arr = Array.isArray(arr) ? arr : [];
-  return keys.map((k, i) => Object.assign({}, typeof def === "function" ? def(k) : def, arr[i] || {}));
-}
-
 function resetForm() {
   currentId = null;
-  ["wagon_no","location","revision_date","entry_date","exit_date","workshop","technician1","technician2"]
+  ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"]
     .forEach(id => $(id).value = "");
+  $("workshop").value = "GroupeCAT UK";
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
@@ -133,7 +151,6 @@ function resetForm() {
   $("saveMsg").textContent = "";
 }
 
-// ---------- API ----------
 async function saveRecord() {
   const body = collectForm();
   const url = currentId ? `/api/records/${currentId}` : "/api/records";
@@ -179,7 +196,6 @@ async function loadList() {
 function showForm() { $("formView").classList.remove("hidden"); $("listView").classList.add("hidden"); }
 function showList() { $("listView").classList.remove("hidden"); $("formView").classList.add("hidden"); loadList(); }
 
-// ---------- Wire up ----------
 $("newBtn").onclick = () => { resetForm(); showForm(); };
 $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
