@@ -13,9 +13,75 @@ let beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
 let afterData  = AXLES.map(a => ({ axle: a, number: "" }));
 let brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
 
+// Databases
+let wagonsDB = {};
+let wheelsetsDB = [];
+
 const $ = id => document.getElementById(id);
 const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
+// Initialize Databases from CSV
+async function loadDatabases() {
+  try {
+    // Load Wagons
+    const wRes = await fetch('wagons.csv');
+    const wText = await wRes.text();
+    const wLines = wText.split('\n').map(l => l.trim()).filter(l => l);
+    wLines.slice(1).forEach(line => {
+      const [no, date] = line.split(',');
+      if (no) wagonsDB[no.trim()] = date ? date.trim() : "";
+    });
+
+    // Load Wheelsets
+    const wsRes = await fetch('wheelsets.csv');
+    const wsText = await wsRes.text();
+    const wsLines = wsText.split('\n').map(l => l.trim()).filter(l => l);
+    wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].trim()).filter(l => l);
+    
+    // Setup datalist elements
+    $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
+  } catch (err) {
+    console.error("Failed to load CSV databases. Make sure wagons.csv and wheelsets.csv exist in /public.", err);
+  }
+}
+
+// Get last 3 digits/dashes logic
+function getCleanDigits(str) {
+  return String(str).replace(/[^0-9]/g, ''); // Strip dashes, commas, letters
+}
+
+// Search Wagon Logic
+$("wagon_no").addEventListener("input", (e) => {
+  const inputVal = e.target.value.trim();
+  const cleanInput = getCleanDigits(inputVal);
+  const list = $("wagonList");
+  list.innerHTML = "";
+
+  // If the exact wagon exists, fill the revision date
+  if (wagonsDB[inputVal]) {
+    $("revision_date").value = wagonsDB[inputVal];
+  } else {
+    $("revision_date").value = ""; // Clear if invalid
+  }
+
+  // If user typed at least 3 digits, suggest matches based on the last 3 digits
+  if (cleanInput.length >= 3) {
+    const searchSeq = cleanInput.slice(-3);
+    const matches = Object.keys(wagonsDB).filter(w => {
+      return getCleanDigits(w).endsWith(searchSeq);
+    });
+
+    // Only populate dropdown if there are matches
+    matches.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = `${m} (Rev: ${wagonsDB[m]})`;
+      list.appendChild(opt);
+    });
+  }
+});
+
+// Form Table Rendering
 function gcuSelect(value) {
   const opts = ['<option value="">—</option>']
     .concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
@@ -27,18 +93,17 @@ function renderBefore() {
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
-      <td><input data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" /></td>
+      <td><input data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
       <td>${gcuSelect(r.reason).replace('class="gcu-select"', `class="gcu-select" data-i="${i}" data-f="reason"`)}</td>
     </tr>`).join("");
   
   tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
     const i = +e.target.dataset.i;
     beforeData[i][e.target.dataset.f] = e.target.value;
-    // Auto-copy to After table if After is empty or was matching previous Before value
+    // Auto-copy to After table
     if (e.target.dataset.f === "number") {
       if (!afterData[i].number || afterData[i].number === beforeData[i].number) {
         afterData[i].number = e.target.value;
-        // Update just the input field to prevent losing focus
         const afterInput = document.querySelector(`#afterTable tr:nth-child(${i+1}) input`);
         if (afterInput) afterInput.value = e.target.value;
         updateAfterStatus(i);
@@ -74,7 +139,7 @@ function renderAfter() {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Auto-filled" /></td>
+      <td><input data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
@@ -106,12 +171,12 @@ function collectForm() {
     revision_date: $("revision_date").value,
     entry_date: $("entry_date").value,
     exit_date: $("exit_date").value,
-    workshop: "GroupeCAT UK", // Hardcoded as requested
+    workshop: "GroupeCAT UK",
     before_wheelsets: beforeData,
     after_wheelsets: afterData,
     brake_equipment: brakeData,
-    technician1: $("technician1").value,
-    technician2: $("technician2").value
+    technician1: "", // Removed from UI
+    technician2: ""  // Removed from UI
   };
 }
 
@@ -123,8 +188,6 @@ function fillForm(rec) {
   $("entry_date").value = rec.entry_date || "";
   $("exit_date").value = rec.exit_date || "";
   $("workshop").value = "GroupeCAT UK"; 
-  $("technician1").value = rec.technician1 || "";
-  $("technician2").value = rec.technician2 || "";
 
   const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
   
@@ -141,7 +204,7 @@ function fillForm(rec) {
 
 function resetForm() {
   currentId = null;
-  ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"]
+  ["wagon_no","location","revision_date","entry_date","exit_date"]
     .forEach(id => $(id).value = "");
   $("workshop").value = "GroupeCAT UK";
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
@@ -201,4 +264,7 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
-resetForm();
+// Init
+loadDatabases().then(() => {
+  resetForm();
+});
