@@ -85,10 +85,10 @@ $("wagon_no").addEventListener("input", (e) => {
 });
 
 // Table Rendering
-function gcuSelect(value) {
+function gcuSelect(value, idx) {
   const opts = ['<option value="">—</option>']
     .concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
-  return `<select class="gcu-select" data-f="reason">${opts.join("")}</select>`;
+  return `<select class="gcu-select" data-i="${idx}" data-f="reason">${opts.join("")}</select>`;
 }
 
 function renderBefore() {
@@ -99,7 +99,7 @@ function renderBefore() {
     <tr>
       <td>${r.axle}</td>
       <td><input type="text" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
-      <td>${gcuSelect(r.reason).replace('<select class="gcu-select" data-f="reason">', `<select class="gcu-select" data-i="${i}" data-f="reason">`)}</td>
+      <td>${gcuSelect(r.reason, i)}</td>
     </tr>`).join("");
   
   // Bind Inputs
@@ -196,8 +196,8 @@ function collectForm() {
     before_wheelsets: beforeData,
     after_wheelsets: afterData,
     brake_equipment: brakeData,
-    technician1: "", 
-    technician2: ""  
+    technician1: $("technician1").value,
+    technician2: $("technician2").value
   };
 }
 
@@ -208,7 +208,9 @@ function fillForm(rec) {
   $("revision_date").value = rec.revision_date || "";
   $("entry_date").value = rec.entry_date || "";
   $("exit_date").value = rec.exit_date || "";
-  $("workshop").value = "GroupeCAT UK"; 
+  $("workshop").value = "GroupeCAT UK";
+  $("technician1").value = rec.technician1 || "";
+  $("technician2").value = rec.technician2 || "";
 
   const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
   
@@ -225,7 +227,7 @@ function fillForm(rec) {
 
 function resetForm() {
   currentId = null;
-  ["wagon_no","location","revision_date","entry_date","exit_date"].forEach(id => $(id).value = "");
+  ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"].forEach(id => $(id).value = "");
   $("workshop").value = "GroupeCAT UK";
   
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
@@ -294,6 +296,6 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
-// Initialize immediately
+// Init
 resetForm();
 loadDatabases();
