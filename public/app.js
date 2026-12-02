@@ -13,30 +13,23 @@ let beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
 let afterData  = AXLES.map(a => ({ axle: a, number: "" }));
 let brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
 
-// Databases
 let wagonsDB = {};
 let wheelsetsDB = [];
 
 const $ = id => document.getElementById(id);
 const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
-// Initialize Databases from CSV
 async function loadDatabases() {
   try {
-    // Load Wagons
     const wRes = await fetch('wagons.csv');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split('\n').map(l => l.trim()).filter(l => l);
       wLines.slice(1).forEach(line => {
         const parts = line.split(',');
-        if (parts.length >= 2) {
-          wagonsDB[parts[0].trim()] = parts[1].trim();
-        }
+        if (parts.length >= 2) wagonsDB[parts[0].trim()] = parts[1].trim();
       });
     }
-
-    // Load Wheelsets
     const wsRes = await fetch('wheelsets.csv');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
@@ -45,36 +38,29 @@ async function loadDatabases() {
       $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
     }
   } catch (err) {
-    console.warn("CSV databases not loaded. Autocomplete will be disabled.", err);
+    console.warn("CSV databases not loaded.", err);
   }
 }
 
-// Get last 3 digits/dashes logic
 function getCleanDigits(str) {
   return String(str).replace(/[^0-9]/g, ''); 
 }
 
-// Search Wagon Logic
 $("wagon_no").addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
   const list = $("wagonList");
   list.innerHTML = "";
 
-  // If the exact wagon exists, fill the revision date
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
     $("revision_date").value = ""; 
   }
 
-  // Suggest matches
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
-    const matches = Object.keys(wagonsDB).filter(w => {
-      return getCleanDigits(w).endsWith(searchSeq);
-    });
-
+    const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
     matches.forEach(m => {
       const opt = document.createElement("option");
       opt.value = m;
@@ -84,7 +70,6 @@ $("wagon_no").addEventListener("input", (e) => {
   }
 });
 
-// Table Rendering
 function gcuSelect(value, idx) {
   const opts = ['<option value="">—</option>']
     .concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
@@ -98,29 +83,27 @@ function renderBefore() {
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
-      <td><input type="text" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
+      <td><input type="tel" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
       <td>${gcuSelect(r.reason, i)}</td>
     </tr>`).join("");
   
-  // Bind Inputs
-  tb.querySelectorAll("input").forEach(inp => {
+  tb.querySelectorAll(".before-input").forEach(inp => {
     inp.oninput = e => {
       const i = +e.target.dataset.i;
-      beforeData[i][e.target.dataset.f] = e.target.value;
+      const val = e.target.value;
+      beforeData[i].number = val;
       
-      // Auto-copy to After table
-      if (e.target.dataset.f === "number") {
-        if (!afterData[i].number || afterData[i].number === beforeData[i].number) {
-          afterData[i].number = e.target.value;
-          const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) input`);
-          if (afterInput) afterInput.value = e.target.value;
+      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) input`);
+      if (afterInput) {
+        if (!afterData[i].number || afterData[i].number === beforeData[i].number.slice(0, -1) || afterData[i].number === val) {
+          afterData[i].number = val;
+          afterInput.value = val; 
           updateAfterStatus(i);
         }
       }
     };
   });
   
-  // Bind Selects
   tb.querySelectorAll("select").forEach(sel => {
     sel.onchange = e => {
       beforeData[+e.target.dataset.i].reason = e.target.value;
@@ -153,12 +136,12 @@ function renderAfter() {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="text" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
   
-  tb.querySelectorAll("input").forEach(inp => {
+  tb.querySelectorAll(".after-input").forEach(inp => {
     inp.oninput = e => {
       const i = +e.target.dataset.i;
       afterData[i].number = e.target.value;
@@ -208,7 +191,6 @@ function fillForm(rec) {
   $("revision_date").value = rec.revision_date || "";
   $("entry_date").value = rec.entry_date || "";
   $("exit_date").value = rec.exit_date || "";
-  $("workshop").value = "GroupeCAT UK";
   $("technician1").value = rec.technician1 || "";
   $("technician2").value = rec.technician2 || "";
 
@@ -228,16 +210,12 @@ function fillForm(rec) {
 function resetForm() {
   currentId = null;
   ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"].forEach(id => $(id).value = "");
-  $("workshop").value = "GroupeCAT UK";
   
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
   
-  renderBefore(); 
-  renderAfter(); 
-  renderBrake();
-  
+  renderBefore(); renderAfter(); renderBrake();
   $("saveMsg").textContent = "";
 }
 
