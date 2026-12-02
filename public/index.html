@@ -3,12 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Wheelset Exchange Record</title>
+<title>Wheelset Exchange Record - GroupeCAT</title>
+<link rel="icon" type="image/png" href="logo.png" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header class="topbar">
-  <h1>Record of Wheel Exchanges &amp; Brake Equipment Details</h1>
+<header class="topbar no-print">
+  <div class="brand">
+    <img src="logo.png" alt="GroupeCAT Logo" class="logo" />
+    <h1>Record of Wheel Exchanges &amp; Brake Equipment Details</h1>
+  </div>
   <div class="actions">
     <button id="newBtn">New Record</button>
     <button id="listBtn">Saved Records</button>
@@ -17,12 +21,25 @@
 </header>
 
 <main id="formView">
+  <!-- Print Header (Only visible when printing) -->
+  <div class="print-header print-only">
+    <img src="logo.png" alt="GroupeCAT" style="height: 50px; float: left; margin-right: 20px;">
+    <h2>Record of Wheel Exchanges &amp; Brake Equipment Details</h2>
+  </div>
+
   <section class="grid-3 card">
     <label>Wagon No.
       <input id="wagon_no" />
     </label>
     <label>Lieu / Location
-      <input id="location" />
+      <select id="location">
+        <option value="">Select Location...</option>
+        <option value="Dagenham">Dagenham</option>
+        <option value="Garston">Garston</option>
+        <option value="Halewood">Halewood</option>
+        <option value="Toton">Toton</option>
+        <option value="Warrington">Warrington</option>
+      </select>
     </label>
     <label>Revision Date marked on wagon
       <input id="revision_date" type="date" />
@@ -34,7 +51,7 @@
       <input id="exit_date" type="date" />
     </label>
     <label>Workshop / Entity
-      <input id="workshop" />
+      <input id="workshop" value="GroupeCAT UK" readonly class="readonly-input" />
     </label>
   </section>
 
@@ -43,9 +60,9 @@
     <table class="data-table" id="beforeTable">
       <thead>
         <tr>
-          <th>Essieu / Axle</th>
-          <th>Numéro / Number</th>
-          <th>Motif / Reason (GCU Code)</th>
+          <th style="width: 15%;">Essieu / Axle</th>
+          <th style="width: 35%;">Numéro / Number</th>
+          <th style="width: 50%;">Motif / Reason (GCU Code)</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -54,12 +71,13 @@
 
   <section class="card">
     <h2>Position des essieux après l’échange / Position of wheelsets on release</h2>
+    <p class="instruction no-print"><em>Enter the new numbers only for exchanged wheelsets. Unchanged numbers are copied automatically.</em></p>
     <table class="data-table" id="afterTable">
       <thead>
         <tr>
-          <th>Essieu / Axle</th>
-          <th>Numéro / Number</th>
-          <th>Wheelset Status / Notes (auto)</th>
+          <th style="width: 15%;">Essieu / Axle</th>
+          <th style="width: 35%;">Numéro / Number</th>
+          <th style="width: 50%;">Wheelset Status / Notes (Auto-detects change)</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -70,16 +88,16 @@
     <h2>GCU Codes Reference</h2>
     <div class="gcu-grid">
       <div><b>1.2.1</b> Groove marking</div>
-      <div><b>1.2.2</b> Thermal overload</div>
-      <div><b>1.3.1</b> Tyre width greater than 140 mm</div>
-      <div><b>1.3.3</b> Wheel flat</div>
-      <div><b>1.3.4</b> Build-up of metal</div>
-      <div><b>1.3.5</b> Cavities</div>
       <div><b>1.3.6</b> Cracks and notches</div>
+      <div><b>1.2.2</b> Thermal overload</div>
       <div><b>1.3.7</b> Deposits of oil/paint on wheel web</div>
+      <div><b>1.3.1</b> Tyre width greater than 140 mm</div>
       <div><b>1.4.1</b> Flange height and thickness</div>
+      <div><b>1.3.3</b> Wheel flat</div>
       <div><b>1.4.4</b> Burrs or sharp edges on guide face</div>
+      <div><b>1.3.4</b> Build-up of metal</div>
       <div><b>1.6.1</b> Damaged axle</div>
+      <div><b>1.3.5</b> Cavities</div>
       <div><b>1.7.2</b> Signs of wheel out of round (DT)</div>
     </div>
   </section>
@@ -99,13 +117,13 @@
   </section>
 
   <section class="card grid-2">
-    <label>Technicien 1 / Technician 1
+    <label>Techniciens effectuant des travaux / Technician 1
       <input id="technician1" />
     </label>
     <label>Signature / Initials
       <input id="tech1_sig" placeholder="Initials" />
     </label>
-    <label>Technicien 2 / Technician 2
+    <label>Techniciens effectuant des travaux / Technician 2
       <input id="technician2" />
     </label>
     <label>Signature / Initials
@@ -113,13 +131,13 @@
     </label>
   </section>
 
-  <div class="save-bar">
+  <div class="save-bar no-print">
     <button id="saveBtn" class="primary">Save Record</button>
     <span id="saveMsg"></span>
   </div>
 </main>
 
-<main id="listView" class="hidden">
+<main id="listView" class="hidden no-print">
   <h2>Saved Records</h2>
   <table class="data-table" id="recordsTable">
     <thead>
