@@ -15,7 +15,6 @@ export async function onRequest(context) {
   if (!session) return json({ error: "Unauthorized" }, cors, 401);
   if (!session.a) return json({ error: "Admin only" }, cors, 403);
 
-  // GET /api/users
   if (path[0] === "users" && !path[1] && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT id, username, is_admin, created_at FROM users ORDER BY id"
@@ -23,7 +22,6 @@ export async function onRequest(context) {
     return json(results, cors);
   }
 
-  // POST /api/users
   if (path[0] === "users" && !path[1] && request.method === "POST") {
     const { username, password, is_admin } = await request.json().catch(() => ({}));
     if (!username || !password) return json({ error: "Missing fields" }, cors, 400);
@@ -39,7 +37,6 @@ export async function onRequest(context) {
     }
   }
 
-  // PUT /api/users/:id
   if (path[0] === "users" && path[1] && request.method === "PUT") {
     const { password } = await request.json().catch(() => ({}));
     if (!password) return json({ error: "Missing password" }, cors, 400);
@@ -51,7 +48,6 @@ export async function onRequest(context) {
     return json({ ok: true }, cors);
   }
 
-  // DELETE /api/users/:id
   if (path[0] === "users" && path[1] && request.method === "DELETE") {
     if (Number(path[1]) === session.uid) return json({ error: "Cannot delete yourself" }, cors, 400);
     await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(path[1]).run();
