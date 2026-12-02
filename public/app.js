@@ -28,7 +28,6 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
       return; 
     }
     if (r.ok) {
-      // User is authenticated and is an admin
       const adminBtn = document.getElementById("adminBtn");
       if (adminBtn) adminBtn.style.display = "inline-block";
     }
@@ -314,7 +313,7 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
-// Logout
+// ---------- LOGOUT ----------
 const logoutBtn = document.getElementById("logoutBtn");
 if (logoutBtn) {
   logoutBtn.onclick = async () => {
