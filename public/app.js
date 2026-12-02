@@ -25,29 +25,33 @@ async function loadDatabases() {
   try {
     // Load Wagons
     const wRes = await fetch('wagons.csv');
-    const wText = await wRes.text();
-    const wLines = wText.split('\n').map(l => l.trim()).filter(l => l);
-    wLines.slice(1).forEach(line => {
-      const [no, date] = line.split(',');
-      if (no) wagonsDB[no.trim()] = date ? date.trim() : "";
-    });
+    if (wRes.ok) {
+      const wText = await wRes.text();
+      const wLines = wText.split('\n').map(l => l.trim()).filter(l => l);
+      wLines.slice(1).forEach(line => {
+        const parts = line.split(',');
+        if (parts.length >= 2) {
+          wagonsDB[parts[0].trim()] = parts[1].trim();
+        }
+      });
+    }
 
     // Load Wheelsets
     const wsRes = await fetch('wheelsets.csv');
-    const wsText = await wsRes.text();
-    const wsLines = wsText.split('\n').map(l => l.trim()).filter(l => l);
-    wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].trim()).filter(l => l);
-    
-    // Setup datalist elements
-    $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
+    if (wsRes.ok) {
+      const wsText = await wsRes.text();
+      const wsLines = wsText.split('\n').map(l => l.trim()).filter(l => l);
+      wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].trim()).filter(l => l);
+      $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
+    }
   } catch (err) {
-    console.error("Failed to load CSV databases. Make sure wagons.csv and wheelsets.csv exist in /public.", err);
+    console.warn("CSV databases not loaded. Autocomplete will be disabled.", err);
   }
 }
 
 // Get last 3 digits/dashes logic
 function getCleanDigits(str) {
-  return String(str).replace(/[^0-9]/g, ''); // Strip dashes, commas, letters
+  return String(str).replace(/[^0-9]/g, ''); 
 }
 
 // Search Wagon Logic
@@ -61,17 +65,16 @@ $("wagon_no").addEventListener("input", (e) => {
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
-    $("revision_date").value = ""; // Clear if invalid
+    $("revision_date").value = ""; 
   }
 
-  // If user typed at least 3 digits, suggest matches based on the last 3 digits
+  // Suggest matches
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
     const matches = Object.keys(wagonsDB).filter(w => {
       return getCleanDigits(w).endsWith(searchSeq);
     });
 
-    // Only populate dropdown if there are matches
     matches.forEach(m => {
       const opt = document.createElement("option");
       opt.value = m;
@@ -81,38 +84,47 @@ $("wagon_no").addEventListener("input", (e) => {
   }
 });
 
-// Form Table Rendering
+// Table Rendering
 function gcuSelect(value) {
   const opts = ['<option value="">—</option>']
     .concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
-  return `<select class="gcu-select">${opts.join("")}</select>`;
+  return `<select class="gcu-select" data-f="reason">${opts.join("")}</select>`;
 }
 
 function renderBefore() {
   const tb = $("beforeTable").querySelector("tbody");
+  if (!tb) return;
+  
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
-      <td><input data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
-      <td>${gcuSelect(r.reason).replace('class="gcu-select"', `class="gcu-select" data-i="${i}" data-f="reason"`)}</td>
+      <td><input type="text" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
+      <td>${gcuSelect(r.reason).replace('<select class="gcu-select" data-f="reason">', `<select class="gcu-select" data-i="${i}" data-f="reason">`)}</td>
     </tr>`).join("");
   
-  tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
-    const i = +e.target.dataset.i;
-    beforeData[i][e.target.dataset.f] = e.target.value;
-    // Auto-copy to After table
-    if (e.target.dataset.f === "number") {
-      if (!afterData[i].number || afterData[i].number === beforeData[i].number) {
-        afterData[i].number = e.target.value;
-        const afterInput = document.querySelector(`#afterTable tr:nth-child(${i+1}) input`);
-        if (afterInput) afterInput.value = e.target.value;
-        updateAfterStatus(i);
+  // Bind Inputs
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.oninput = e => {
+      const i = +e.target.dataset.i;
+      beforeData[i][e.target.dataset.f] = e.target.value;
+      
+      // Auto-copy to After table
+      if (e.target.dataset.f === "number") {
+        if (!afterData[i].number || afterData[i].number === beforeData[i].number) {
+          afterData[i].number = e.target.value;
+          const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) input`);
+          if (afterInput) afterInput.value = e.target.value;
+          updateAfterStatus(i);
+        }
       }
-    }
+    };
   });
   
-  tb.querySelectorAll("select").forEach(sel => sel.onchange = e => {
-    beforeData[+e.target.dataset.i].reason = e.target.value;
+  // Bind Selects
+  tb.querySelectorAll("select").forEach(sel => {
+    sel.onchange = e => {
+      beforeData[+e.target.dataset.i].reason = e.target.value;
+    };
   });
 }
 
@@ -125,7 +137,7 @@ function computeStatus(i) {
 }
 
 function updateAfterStatus(i) {
-  const cell = document.querySelector(`#afterTable tr:nth-child(${i+1}) .status-cell`);
+  const cell = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .status-cell`);
   if (cell) {
     const s = computeStatus(i);
     cell.textContent = s.text;
@@ -135,32 +147,41 @@ function updateAfterStatus(i) {
 
 function renderAfter() {
   const tb = $("afterTable").querySelector("tbody");
+  if (!tb) return;
+
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
+      <td><input type="text" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Search stock..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
   
-  tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
-    const i = +e.target.dataset.i;
-    afterData[i].number = e.target.value;
-    updateAfterStatus(i);
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.oninput = e => {
+      const i = +e.target.dataset.i;
+      afterData[i].number = e.target.value;
+      updateAfterStatus(i);
+    };
   });
 }
 
 function renderBrake() {
   const tb = $("brakeTable").querySelector("tbody");
+  if (!tb) return;
+
   tb.innerHTML = brakeData.map((r, i) => `
     <tr>
       <td>${r.item}</td>
       <td><input type="date" data-i="${i}" data-f="date" value="${r.date}" /></td>
-      <td><input data-i="${i}" data-f="comments" value="${escapeAttr(r.comments)}" /></td>
+      <td><input type="text" data-i="${i}" data-f="comments" value="${escapeAttr(r.comments)}" /></td>
     </tr>`).join("");
-  tb.querySelectorAll("input").forEach(inp => inp.oninput = e => {
-    brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value;
+    
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.oninput = e => {
+      brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value;
+    };
   });
 }
 
@@ -175,8 +196,8 @@ function collectForm() {
     before_wheelsets: beforeData,
     after_wheelsets: afterData,
     brake_equipment: brakeData,
-    technician1: "", // Removed from UI
-    technician2: ""  // Removed from UI
+    technician1: "", 
+    technician2: ""  
   };
 }
 
@@ -204,13 +225,17 @@ function fillForm(rec) {
 
 function resetForm() {
   currentId = null;
-  ["wagon_no","location","revision_date","entry_date","exit_date"]
-    .forEach(id => $(id).value = "");
+  ["wagon_no","location","revision_date","entry_date","exit_date"].forEach(id => $(id).value = "");
   $("workshop").value = "GroupeCAT UK";
+  
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
-  renderBefore(); renderAfter(); renderBrake();
+  
+  renderBefore(); 
+  renderAfter(); 
+  renderBrake();
+  
   $("saveMsg").textContent = "";
 }
 
@@ -218,14 +243,19 @@ async function saveRecord() {
   const body = collectForm();
   const url = currentId ? `/api/records/${currentId}` : "/api/records";
   const method = currentId ? "PUT" : "POST";
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await res.json();
-  if (res.ok) {
-    if (!currentId && data.id) currentId = data.id;
-    $("saveMsg").textContent = "Saved ✓";
-    setTimeout(() => $("saveMsg").textContent = "", 2500);
-  } else {
-    $("saveMsg").textContent = "Error: " + (data.error || res.status);
+  
+  try {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (res.ok) {
+      if (!currentId && data.id) currentId = data.id;
+      $("saveMsg").textContent = "Saved ✓";
+      setTimeout(() => $("saveMsg").textContent = "", 2500);
+    } else {
+      $("saveMsg").textContent = "Error: " + (data.error || res.status);
+    }
+  } catch (err) {
+    $("saveMsg").textContent = "Network Error";
   }
 }
 
@@ -264,7 +294,6 @@ $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
 $("printBtn").onclick = () => window.print();
 
-// Init
-loadDatabases().then(() => {
-  resetForm();
-});
+// Initialize immediately
+resetForm();
+loadDatabases();
