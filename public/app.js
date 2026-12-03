@@ -35,7 +35,7 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv?v=101');
+    const wRes = await fetch('wagons.csv?v=102');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -50,7 +50,7 @@ async function loadDatabases() {
       console.log("🚂 Wagons Loaded:", Object.keys(wagonsDB).length);
     }
     
-    const wsRes = await fetch('wheelsets.csv?v=101');
+    const wsRes = await fetch('wheelsets.csv?v=102');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -64,7 +64,6 @@ function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 
 // ---------- CUSTOM DROPDOWN HELPERS ----------
 function showDropdown(inputEl, matches, onSelect) {
-  // Find or create dropdown container
   let dropdown = inputEl.parentNode.querySelector(".custom-dropdown");
   if (!dropdown) {
     dropdown = document.createElement("div");
@@ -92,7 +91,6 @@ function showDropdown(inputEl, matches, onSelect) {
   });
 }
 
-// Hide dropdowns when clicking elsewhere
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
     document.querySelectorAll(".custom-dropdown").forEach(d => d.style.display = "none");
@@ -194,11 +192,13 @@ function updateAfterStatus(i) {
 function renderAfter() {
   const tb = $("afterTable").querySelector("tbody");
   if (!tb) return;
+  
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
+    // ADDED autocomplete="new-password" and name="wheelset_search" TO STOP BROWSER AUTOFILL
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" name="wheelset_search_${i}" autocomplete="new-password" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
@@ -218,7 +218,6 @@ function renderAfter() {
       afterData[i].number = e.target.value;
       updateAfterStatus(i);
       
-      // WHEELSET CUSTOM DROPDOWN LOGIC
       const cleanInput = getCleanDigits(e.target.value);
       if (cleanInput.length >= 3) {
         const searchSeq = cleanInput.slice(-3);
