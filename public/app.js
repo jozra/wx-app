@@ -17,6 +17,7 @@ let wagonsDB = {};
 let wheelsetsDB = [];
 
 const $ = id => document.getElementById(id);
+const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 
 // ---------- AUTH SESSION CHECK ----------
 (async () => {
@@ -34,7 +35,7 @@ const $ = id => document.getElementById(id);
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv?v=114');
+    const wRes = await fetch('wagons.csv?v=113');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -48,7 +49,7 @@ async function loadDatabases() {
       });
     }
     
-    const wsRes = await fetch('wheelsets.csv?v=114');
+    const wsRes = await fetch('wheelsets.csv?v=113');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -63,8 +64,10 @@ function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 let activeDropdown = null;
 
 function showDropdown(inputEl, matches, onSelect) {
+  // Hide any existing dropdown
   if (activeDropdown) activeDropdown.style.display = "none";
 
+  // Create a fresh dropdown appended to <body> to prevent table clipping
   const dropdown = document.createElement("div");
   dropdown.className = "custom-dropdown";
   document.body.appendChild(dropdown);
@@ -72,6 +75,7 @@ function showDropdown(inputEl, matches, onSelect) {
 
   if (matches.length === 0) return;
 
+  // Calculate position right below the input field
   const rect = inputEl.getBoundingClientRect();
   dropdown.style.position = "absolute";
   dropdown.style.top = (rect.bottom + window.scrollY) + "px";
@@ -84,6 +88,7 @@ function showDropdown(inputEl, matches, onSelect) {
     item.className = "custom-dropdown-item";
     item.textContent = m.display;
     
+    // pointerdown fires before blur, preventing the iOS keyboard from closing first
     item.onpointerdown = (ev) => {
       ev.preventDefault(); 
       onSelect(m.value);
@@ -93,12 +98,14 @@ function showDropdown(inputEl, matches, onSelect) {
   });
 }
 
+// Close dropdowns when tapping elsewhere
 document.addEventListener("pointerdown", (e) => {
   if (activeDropdown && !e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
     activeDropdown.style.display = "none";
   }
 });
 
+// Recalculate position on scroll/resize
 window.addEventListener("scroll", () => { if (activeDropdown) activeDropdown.style.display = "none"; }, true);
 
 // ---------- WAGON SEARCH ----------
@@ -125,64 +132,36 @@ wagonInput.addEventListener("input", (e) => {
   }
 });
 
-// ---------- RENDER TABLES (DOM BASED TO PREVENT GITHUB STRIPPING) ----------
+// ---------- RENDER TABLES ----------
+function gcuSelect(value, idx) {
+  const opts = ['<option value="">—</option>'].concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
+  return `<select class="gcu-select" data-i="${idx}" data-f="reason">${opts.join("")}</select>`;
+}
+
 function renderBefore() {
   const tb = $("beforeTable").querySelector("tbody");
   if (!tb) return;
-  tb.innerHTML = "";
-
-  beforeData.forEach((r, i) => {
-    const tr = document.createElement("tr");
-    
-    const td1 = document.createElement("td");
-    td1.textContent = r.axle;
-    
-    const td2 = document.createElement("td");
-    const input = document.createElement("input");
-    input.type = "text";
-    input.inputMode = "numeric";
-    input.className = "before-input";
-    input.dataset.i = i;
-    input.value = r.number;
-    input.placeholder = "Type number...";
-    input.autocomplete = "off";
-    input.oninput = e => {
-      const idx = +e.target.dataset.i;
+  tb.innerHTML = beforeData.map((r, i) => `
+    <tr>
+      <td>${r.axle}</td>
+      <td><input type="text" inputmode="numeric" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
+      <td>${gcuSelect(r.reason, i)}</td>
+    </tr>`).join("");
+  tb.querySelectorAll(".before-input").forEach(inp => {
+    inp.oninput = e => {
+      const i = +e.target.dataset.i;
       const val = e.target.value;
-      beforeData[idx].number = val;
-      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${idx+1}) .after-input`);
+      beforeData[i].number = val;
+      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .after-input`);
       if (afterInput && afterInput.dataset.touched !== "true") {
-        afterData[idx].number = val;
+        afterData[i].number = val;
         afterInput.value = val;
-        updateAfterStatus(idx);
+        updateAfterStatus(i);
       }
     };
-    td2.appendChild(input);
-    
-    const td3 = document.createElement("td");
-    const select = document.createElement("select");
-    select.className = "gcu-select";
-    select.dataset.i = i;
-    select.onchange = e => { beforeData[+e.target.dataset.i].reason = e.target.value; };
-    
-    const optDefault = document.createElement("option");
-    optDefault.value = "";
-    optDefault.textContent = "—";
-    select.appendChild(optDefault);
-    
-    GCU_CODES.forEach(([c, d]) => {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = `${c} – ${d}`;
-      if (c === r.reason) opt.selected = true;
-      select.appendChild(opt);
-    });
-    td3.appendChild(select);
-
-    tr.appendChild(td1);
-    tr.appendChild(td2);
-    tr.appendChild(td3);
-    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("select").forEach(sel => {
+    sel.onchange = e => { beforeData[+e.target.dataset.i].reason = e.target.value; };
   });
 }
 
@@ -206,109 +185,70 @@ function updateAfterStatus(i) {
 function renderAfter() {
   const tb = $("afterTable").querySelector("tbody");
   if (!tb) return;
-  tb.innerHTML = "";
-
-  afterData.forEach((r, i) => {
+  
+  tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
-    const tr = document.createElement("tr");
+    // Set type="text" and inputmode="numeric" to stop Safari auto-filling wagon numbers
+    return `<tr>
+      <td>${r.axle}</td>
+      <td><input type="text" inputmode="numeric" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td class="status-cell ${s.cls}">${s.text}</td>
+    </tr>`;
+  }).join("");
 
-    const td1 = document.createElement("td");
-    td1.textContent = r.axle;
-
-    const td2 = document.createElement("td");
-    const input = document.createElement("input");
-    input.type = "text";
-    input.inputMode = "numeric";
-    input.className = "after-input";
-    input.dataset.i = i;
-    input.value = r.number;
-    input.placeholder = "Tap to change...";
-    input.autocomplete = "off";
-
-    input.onfocus = e => {
-      const idx = +e.target.dataset.i;
-      if (e.target.dataset.touched !== "true" && e.target.value.trim() === beforeData[idx].number.trim() && e.target.value !== "") {
+  tb.querySelectorAll(".after-input").forEach(inp => {
+    inp.onfocus = e => {
+      const i = +e.target.dataset.i;
+      if (e.target.dataset.touched !== "true" && e.target.value.trim() === beforeData[i].number.trim() && e.target.value !== "") {
         e.target.dataset.prevValue = e.target.value;
         e.target.value = "";
       }
     };
-
-    input.oninput = e => {
-      const idx = +e.target.dataset.i;
+    
+    inp.oninput = e => {
+      const i = +e.target.dataset.i;
       e.target.dataset.touched = "true";
-      afterData[idx].number = e.target.value;
-      updateAfterStatus(idx);
-
+      afterData[i].number = e.target.value;
+      updateAfterStatus(i);
+      
       const cleanInput = getCleanDigits(e.target.value);
       if (cleanInput.length >= 3) {
         const searchSeq = cleanInput.slice(-3);
         const matches = wheelsetsDB.filter(w => getCleanDigits(w).endsWith(searchSeq));
         showDropdown(e.target, matches.map(m => ({ display: m, value: m })), (val) => {
           e.target.value = val;
-          afterData[idx].number = val;
-          updateAfterStatus(idx);
+          afterData[i].number = val;
+          updateAfterStatus(i);
         });
       } else {
         if (activeDropdown) activeDropdown.style.display = "none";
       }
     };
 
-    input.onblur = e => {
-      const idx = +e.target.dataset.i;
+    inp.onblur = e => {
+      const i = +e.target.dataset.i;
       if (e.target.value.trim() === "" && e.target.dataset.prevValue !== undefined) {
         e.target.value = e.target.dataset.prevValue;
-        afterData[idx].number = e.target.dataset.prevValue;
+        afterData[i].number = e.target.dataset.prevValue;
         e.target.dataset.touched = "false";
         delete e.target.dataset.prevValue;
-        updateAfterStatus(idx);
+        updateAfterStatus(i);
       }
     };
-    td2.appendChild(input);
-
-    const td3 = document.createElement("td");
-    td3.className = "status-cell " + s.cls;
-    td3.textContent = s.text;
-
-    tr.appendChild(td1);
-    tr.appendChild(td2);
-    tr.appendChild(td3);
-    tb.appendChild(tr);
   });
 }
 
 function renderBrake() {
   const tb = $("brakeTable").querySelector("tbody");
   if (!tb) return;
-  tb.innerHTML = "";
-
-  brakeData.forEach((r, i) => {
-    const tr = document.createElement("tr");
-    
-    const td1 = document.createElement("td");
-    td1.textContent = r.item;
-    
-    const td2 = document.createElement("td");
-    const dateInput = document.createElement("input");
-    dateInput.type = "date";
-    dateInput.dataset.i = i;
-    dateInput.dataset.f = "date";
-    dateInput.value = r.date;
-    dateInput.oninput = e => { brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value; };
-    td2.appendChild(dateInput);
-
-    const td3 = document.createElement("td");
-    const commentInput = document.createElement("input");
-    commentInput.type = "text";
-    commentInput.dataset.i = i;
-    commentInput.dataset.f = "comments";
-    commentInput.value = r.comments;
-    commentInput.oninput = e => { brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value; };
-    td3.appendChild(commentInput);
-
-    tr.appendChild(td1);
-    tr.appendChild(td2);
-    tr.appendChild(td3);
-    tb.appendChild(tr);
+  tb.innerHTML = brakeData.map((r, i) => `
+    <tr>
+      <td>${r.item}</td>
+      <td><input type="date" data-i="${i}" data-f="date" value="${r.date}" /></td>
+      <td><input type="text" data-i="${i}" data-f="comments" value="${escapeAttr(r.comments)}" /></td>
+    </tr>`).join("");
+  tb.querySelectorAll("input").forEach(inp => {
+    inp.oninput = e => { brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value; };
   });
 }
 
@@ -371,44 +311,20 @@ async function loadList() {
   if (res.status === 401) { window.location.href = "/login.html"; return; }
   const rows = await res.json();
   const tb = $("recordsTable").querySelector("tbody");
-  
-  tb.innerHTML = "";
-  rows.forEach(r => {
-    const tr = document.createElement("tr");
-    
-    const tdId = document.createElement("td"); tdId.textContent = r.id;
-    const tdWagon = document.createElement("td"); tdWagon.textContent = r.wagon_no || "";
-    const tdLoc = document.createElement("td"); tdLoc.textContent = r.location || "";
-    const tdEntry = document.createElement("td"); tdEntry.textContent = r.entry_date || "";
-    const tdExit = document.createElement("td"); tdExit.textContent = r.exit_date || "";
-    const tdWork = document.createElement("td"); tdWork.textContent = r.workshop || "";
-    const tdCreated = document.createElement("td"); tdCreated.textContent = r.created_at || "";
-    
-    const tdActions = document.createElement("td");
-    const btnOpen = document.createElement("button");
-    btnOpen.textContent = "Open";
-    btnOpen.onclick = async () => {
-      const res = await fetch(`/api/records/${r.id}`);
-      fillForm(await res.json()); showForm();
-    };
-    const btnDel = document.createElement("button");
-    btnDel.textContent = "Delete";
-    btnDel.onclick = async () => {
-      if (!confirm("Delete this record?")) return;
-      await fetch(`/api/records/${r.id}`, { method: "DELETE" }); loadList();
-    };
-    tdActions.appendChild(btnOpen);
-    tdActions.appendChild(btnDel);
-
-    tr.appendChild(tdId);
-    tr.appendChild(tdWagon);
-    tr.appendChild(tdLoc);
-    tr.appendChild(tdEntry);
-    tr.appendChild(tdExit);
-    tr.appendChild(tdWork);
-    tr.appendChild(tdCreated);
-    tr.appendChild(tdActions);
-    tb.appendChild(tr);
+  tb.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.id}</td><td>${r.wagon_no || ""}</td><td>${r.location || ""}</td>
+      <td>${r.entry_date || ""}</td><td>${r.exit_date || ""}</td><td>${r.workshop || ""}</td>
+      <td>${r.created_at || ""}</td>
+      <td><button data-open="${r.id}">Open</button><button data-del="${r.id}">Delete</button></td>
+    </tr>`).join("");
+  tb.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
+    const res = await fetch(`/api/records/${b.dataset.open}`);
+    fillForm(await res.json()); showForm();
+  });
+  tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("Delete this record?")) return;
+    await fetch(`/api/records/${b.dataset.del}`, { method: "DELETE" }); loadList();
   });
 }
 
