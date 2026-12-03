@@ -35,7 +35,7 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv?v=104');
+    const wRes = await fetch('wagons.csv?v=106');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -50,7 +50,7 @@ async function loadDatabases() {
       console.log("🚂 Wagons Loaded:", Object.keys(wagonsDB).length);
     }
     
-    const wsRes = await fetch('wheelsets.csv?v=104');
+    const wsRes = await fetch('wheelsets.csv?v=106');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -62,14 +62,58 @@ async function loadDatabases() {
 
 function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 
-// ---------- WAGON AUTOCOMPLETE ----------
+// ---------- CUSTOM DROPDOWN HELPERS ----------
+function showDropdown(inputEl, matches, onSelect) {
+  // Find dropdown inside this specific input's parent
+  let dropdown = inputEl.parentNode.querySelector(".custom-dropdown");
+  if (!dropdown) {
+    dropdown = document.createElement("div");
+    dropdown.className = "custom-dropdown";
+    inputEl.parentNode.style.position = "relative";
+    inputEl.parentNode.appendChild(dropdown);
+  }
+  
+  dropdown.innerHTML = "";
+  if (matches.length === 0) {
+    dropdown.style.display = "none";
+    return;
+  }
+  
+  dropdown.style.display = "block";
+  matches.forEach(m => {
+    const item = document.createElement("div");
+    item.className = "custom-dropdown-item";
+    item.textContent = m.display;
+    
+    // Use onmousedown instead of onclick so it fires before the input blur
+    item.onmousedown = (ev) => {
+      ev.preventDefault(); // Prevents input from losing focus
+      onSelect(m.value);
+      dropdown.style.display = "none";
+    };
+    dropdown.appendChild(item);
+  });
+}
+
+// Close all dropdowns when clicking outside
+document.addEventListener("mousedown", (e) => {
+  if (!e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
+    document.querySelectorAll(".custom-dropdown").forEach(d => d.style.display = "none");
+  }
+});
+
+// ---------- WAGON SEARCH ----------
 const wagonInput = $("wagon_no");
+let wagonDropdown = document.createElement("div");
+wagonDropdown.className = "custom-dropdown";
+wagonInput.parentNode.style.position = "relative";
+wagonInput.parentNode.appendChild(wagonDropdown);
+
 wagonInput.addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
-  const list = $("wagonList");
-  list.innerHTML = "";
-
+  wagonDropdown.innerHTML = "";
+  
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
@@ -79,12 +123,25 @@ wagonInput.addEventListener("input", (e) => {
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
     const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
-    matches.forEach(m => {
-      const opt = document.createElement("option");
-      opt.value = m;
-      opt.textContent = `${m} (Rev: ${wagonsDB[m] || "N/A"})`;
-      list.appendChild(opt);
-    });
+    if (matches.length > 0) {
+      wagonDropdown.style.display = "block";
+      matches.forEach(m => {
+        const item = document.createElement("div");
+        item.className = "custom-dropdown-item";
+        item.textContent = `${m} (Rev: ${wagonsDB[m] || "N/A"})`;
+        item.onmousedown = (ev) => {
+          ev.preventDefault();
+          wagonInput.value = m;
+          $("revision_date").value = wagonsDB[m];
+          wagonDropdown.style.display = "none";
+        };
+        wagonDropdown.appendChild(item);
+      });
+    } else {
+      wagonDropdown.style.display = "none";
+    }
+  } else {
+    wagonDropdown.style.display = "none";
   }
 });
 
@@ -144,10 +201,9 @@ function renderAfter() {
   
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
-    // Using list="wheelsetList" links it to the correct datalist
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" list="wheelsetList" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
@@ -167,18 +223,18 @@ function renderAfter() {
       afterData[i].number = e.target.value;
       updateAfterStatus(i);
       
-      // Update the wheelsetList datalist for this specific input
       const cleanInput = getCleanDigits(e.target.value);
-      const list = $("wheelsetList");
-      list.innerHTML = "";
       if (cleanInput.length >= 3) {
         const searchSeq = cleanInput.slice(-3);
         const matches = wheelsetsDB.filter(w => getCleanDigits(w).endsWith(searchSeq));
-        matches.forEach(m => {
-          const opt = document.createElement("option");
-          opt.value = m;
-          list.appendChild(opt);
+        showDropdown(e.target, matches.map(m => ({ display: m, value: m })), (val) => {
+          e.target.value = val;
+          afterData[i].number = val;
+          updateAfterStatus(i);
         });
+      } else {
+        const dd = e.target.parentNode.querySelector(".custom-dropdown");
+        if (dd) dd.style.display = "none";
       }
     };
 
