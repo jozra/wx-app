@@ -35,10 +35,10 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv');
+    const wRes = await fetch('wagons.csv?v=101');
     if (wRes.ok) {
       const wText = await wRes.text();
-      const wLines = wText.split(/\r?\n/).map(l => l.trim()).filter(l => l);
+      const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
       wLines.slice(1).forEach(line => {
         const parts = line.split(',');
         if (parts.length >= 1) {
@@ -50,44 +50,78 @@ async function loadDatabases() {
       console.log("🚂 Wagons Loaded:", Object.keys(wagonsDB).length);
     }
     
-    const wsRes = await fetch('wheelsets.csv');
+    const wsRes = await fetch('wheelsets.csv?v=101');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
-      const wsLines = wsText.split(/\r?\n/).map(l => l.trim()).filter(l => l);
+      const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
       wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].replace(/[^a-zA-Z0-9-]/g, '')).filter(l => l);
-      $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
+      console.log("⚙️ Wheelsets Loaded:", wheelsetsDB.length);
     }
   } catch (err) { console.warn("CSV databases not loaded.", err); }
 }
 
 function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 
-// ---------- CUSTOM AUTOCOMPLETE DROPDOWN ----------
+// ---------- CUSTOM DROPDOWN HELPERS ----------
+function showDropdown(inputEl, matches, onSelect) {
+  // Find or create dropdown container
+  let dropdown = inputEl.parentNode.querySelector(".custom-dropdown");
+  if (!dropdown) {
+    dropdown = document.createElement("div");
+    dropdown.className = "custom-dropdown";
+    inputEl.parentNode.style.position = "relative";
+    inputEl.parentNode.appendChild(dropdown);
+  }
+  
+  dropdown.innerHTML = "";
+  if (matches.length === 0) {
+    dropdown.style.display = "none";
+    return;
+  }
+  
+  dropdown.style.display = "block";
+  matches.forEach(m => {
+    const item = document.createElement("div");
+    item.className = "custom-dropdown-item";
+    item.textContent = m.display;
+    item.onclick = () => {
+      onSelect(m.value);
+      dropdown.style.display = "none";
+    };
+    dropdown.appendChild(item);
+  });
+}
+
+// Hide dropdowns when clicking elsewhere
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
+    document.querySelectorAll(".custom-dropdown").forEach(d => d.style.display = "none");
+  }
+});
+
+// ---------- WAGON SEARCH ----------
 const wagonInput = $("wagon_no");
-const customDropdown = document.createElement("div");
-customDropdown.className = "custom-dropdown";
+let wagonDropdown = document.createElement("div");
+wagonDropdown.className = "custom-dropdown";
 wagonInput.parentNode.style.position = "relative";
-wagonInput.parentNode.appendChild(customDropdown);
+wagonInput.parentNode.appendChild(wagonDropdown);
 
 wagonInput.addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
-  customDropdown.innerHTML = "";
+  wagonDropdown.innerHTML = "";
   
-  // Exact match (fill revision date)
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
     $("revision_date").value = "";
   }
 
-  // If 3 or more digits typed, show custom dropdown
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
     const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
-    
     if (matches.length > 0) {
-      customDropdown.style.display = "block";
+      wagonDropdown.style.display = "block";
       matches.forEach(m => {
         const item = document.createElement("div");
         item.className = "custom-dropdown-item";
@@ -95,26 +129,19 @@ wagonInput.addEventListener("input", (e) => {
         item.onclick = () => {
           wagonInput.value = m;
           $("revision_date").value = wagonsDB[m];
-          customDropdown.style.display = "none";
+          wagonDropdown.style.display = "none";
         };
-        customDropdown.appendChild(item);
+        wagonDropdown.appendChild(item);
       });
     } else {
-      customDropdown.style.display = "none";
+      wagonDropdown.style.display = "none";
     }
   } else {
-    customDropdown.style.display = "none";
+    wagonDropdown.style.display = "none";
   }
 });
 
-// Hide dropdown when clicking elsewhere
-document.addEventListener("click", (e) => {
-  if (e.target !== wagonInput && !customDropdown.contains(e.target)) {
-    customDropdown.style.display = "none";
-  }
-});
-
-// Rest of the table code remains exactly the same
+// ---------- RENDER TABLES ----------
 function gcuSelect(value, idx) {
   const opts = ['<option value="">—</option>'].concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
   return `<select class="gcu-select" data-i="${idx}" data-f="reason">${opts.join("")}</select>`;
@@ -171,10 +198,11 @@ function renderAfter() {
     const s = computeStatus(i);
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" list="wheelsetList" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
+
   tb.querySelectorAll(".after-input").forEach(inp => {
     inp.onfocus = e => {
       const i = +e.target.dataset.i;
@@ -183,12 +211,29 @@ function renderAfter() {
         e.target.value = "";
       }
     };
+    
     inp.oninput = e => {
       const i = +e.target.dataset.i;
       e.target.dataset.touched = "true";
       afterData[i].number = e.target.value;
       updateAfterStatus(i);
+      
+      // WHEELSET CUSTOM DROPDOWN LOGIC
+      const cleanInput = getCleanDigits(e.target.value);
+      if (cleanInput.length >= 3) {
+        const searchSeq = cleanInput.slice(-3);
+        const matches = wheelsetsDB.filter(w => getCleanDigits(w).endsWith(searchSeq));
+        showDropdown(e.target, matches.map(m => ({ display: m, value: m })), (val) => {
+          e.target.value = val;
+          afterData[i].number = val;
+          updateAfterStatus(i);
+        });
+      } else {
+        const dd = e.target.parentNode.querySelector(".custom-dropdown");
+        if (dd) dd.style.display = "none";
+      }
     };
+
     inp.onblur = e => {
       const i = +e.target.dataset.i;
       if (e.target.value.trim() === "" && e.target.dataset.prevValue !== undefined) {
