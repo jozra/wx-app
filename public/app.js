@@ -46,7 +46,7 @@ async function loadDatabases() {
   const nextWheelsets = new Set();
 
   try {
-    const wRes = await fetch("wagons.csv?v=112", { cache: "no-store" });
+    const wRes = await fetch("wagons.csv?v=113", { cache: "no-store" });
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -63,7 +63,7 @@ async function loadDatabases() {
   }
 
   try {
-    const wsRes = await fetch("wheelsets.csv?v=112", { cache: "no-store" });
+    const wsRes = await fetch("wheelsets.csv?v=113", { cache: "no-store" });
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
