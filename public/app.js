@@ -35,7 +35,7 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv?v=107');
+    const wRes = await fetch('wagons.csv?v=108');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -49,7 +49,7 @@ async function loadDatabases() {
       });
     }
     
-    const wsRes = await fetch('wheelsets.csv?v=107');
+    const wsRes = await fetch('wheelsets.csv?v=108');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -60,7 +60,7 @@ async function loadDatabases() {
 
 function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 
-// ---------- WAGON SEARCH (NATIVE) ----------
+// ---------- WAGON SEARCH ----------
 $("wagon_no").addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
@@ -139,12 +139,22 @@ function renderAfter() {
   const tb = $("afterTable").querySelector("tbody");
   if (!tb) return;
   
+  // Clear and recreate the hidden datalist container for this render
+  const dlContainer = $("datalist-container");
+  dlContainer.innerHTML = "";
+
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
-    // ADD list="wheelsetList" HERE
+    
+    // Create a unique datalist for this specific row
+    const listId = `wheelsetList_${i}`;
+    const dl = document.createElement("datalist");
+    dl.id = listId;
+    dlContainer.appendChild(dl);
+
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" list="wheelsetList" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td><input type="tel" class="after-input" list="${listId}" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
@@ -164,9 +174,9 @@ function renderAfter() {
       afterData[i].number = e.target.value;
       updateAfterStatus(i);
       
-      // UPDATE THE WHEELSETLIST DATALIST
+      // Update THIS specific row's datalist
       const cleanInput = getCleanDigits(e.target.value);
-      const list = $("wheelsetList");
+      const list = document.getElementById(`wheelsetList_${i}`);
       list.innerHTML = "";
       if (cleanInput.length >= 3) {
         const searchSeq = cleanInput.slice(-3);
