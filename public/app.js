@@ -35,7 +35,7 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
 // ---------- DATA LOADING ----------
 async function loadDatabases() {
   try {
-    const wRes = await fetch('wagons.csv?v=110');
+    const wRes = await fetch('wagons.csv?v=113');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
@@ -47,42 +47,49 @@ async function loadDatabases() {
           if (wagonNo) wagonsDB[wagonNo] = revDate;
         }
       });
-      console.log("🚂 Wagons Loaded:", Object.keys(wagonsDB).length);
     }
     
-    const wsRes = await fetch('wheelsets.csv?v=110');
+    const wsRes = await fetch('wheelsets.csv?v=113');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
       wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].replace(/[^a-zA-Z0-9-]/g, '')).filter(l => l);
-      console.log("⚙️ Wheelsets Loaded:", wheelsetsDB.length);
     }
   } catch (err) { console.warn("CSV databases not loaded.", err); }
 }
 
 function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
 
-// ---------- CUSTOM DROPDOWN HELPERS ----------
+// ---------- FLOATING CUSTOM DROPDOWN ----------
+let activeDropdown = null;
+
 function showDropdown(inputEl, matches, onSelect) {
-  let dropdown = inputEl.parentNode.querySelector(".custom-dropdown");
-  if (!dropdown) {
-    dropdown = document.createElement("div");
-    dropdown.className = "custom-dropdown";
-    inputEl.parentNode.style.position = "relative";
-    inputEl.parentNode.appendChild(dropdown);
-  }
-  
-  dropdown.innerHTML = "";
-  if (matches.length === 0) { dropdown.style.display = "none"; return; }
-  
+  // Hide any existing dropdown
+  if (activeDropdown) activeDropdown.style.display = "none";
+
+  // Create a fresh dropdown appended to <body> to prevent table clipping
+  const dropdown = document.createElement("div");
+  dropdown.className = "custom-dropdown";
+  document.body.appendChild(dropdown);
+  activeDropdown = dropdown;
+
+  if (matches.length === 0) return;
+
+  // Calculate position right below the input field
+  const rect = inputEl.getBoundingClientRect();
+  dropdown.style.position = "absolute";
+  dropdown.style.top = (rect.bottom + window.scrollY) + "px";
+  dropdown.style.left = (rect.left + window.scrollX) + "px";
+  dropdown.style.width = rect.width + "px";
   dropdown.style.display = "block";
+
   matches.forEach(m => {
     const item = document.createElement("div");
     item.className = "custom-dropdown-item";
     item.textContent = m.display;
     
-    // onmousedown fires before blur, so the click registers on tablets
-    item.onmousedown = (ev) => {
+    // pointerdown fires before blur, preventing the iOS keyboard from closing first
+    item.onpointerdown = (ev) => {
       ev.preventDefault(); 
       onSelect(m.value);
       dropdown.style.display = "none";
@@ -91,24 +98,21 @@ function showDropdown(inputEl, matches, onSelect) {
   });
 }
 
-// Close dropdowns when clicking anywhere else
-document.addEventListener("mousedown", (e) => {
-  if (!e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
-    document.querySelectorAll(".custom-dropdown").forEach(d => d.style.display = "none");
+// Close dropdowns when tapping elsewhere
+document.addEventListener("pointerdown", (e) => {
+  if (activeDropdown && !e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
+    activeDropdown.style.display = "none";
   }
 });
 
+// Recalculate position on scroll/resize
+window.addEventListener("scroll", () => { if (activeDropdown) activeDropdown.style.display = "none"; }, true);
+
 // ---------- WAGON SEARCH ----------
 const wagonInput = $("wagon_no");
-let wagonDropdown = document.createElement("div");
-wagonDropdown.className = "custom-dropdown";
-wagonInput.parentNode.style.position = "relative";
-wagonInput.parentNode.appendChild(wagonDropdown);
-
 wagonInput.addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
-  wagonDropdown.innerHTML = "";
   
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
@@ -119,25 +123,12 @@ wagonInput.addEventListener("input", (e) => {
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
     const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
-    if (matches.length > 0) {
-      wagonDropdown.style.display = "block";
-      matches.forEach(m => {
-        const item = document.createElement("div");
-        item.className = "custom-dropdown-item";
-        item.textContent = `${m} (Rev: ${wagonsDB[m] || "N/A"})`;
-        item.onmousedown = (ev) => {
-          ev.preventDefault();
-          wagonInput.value = m;
-          $("revision_date").value = wagonsDB[m];
-          wagonDropdown.style.display = "none";
-        };
-        wagonDropdown.appendChild(item);
-      });
-    } else {
-      wagonDropdown.style.display = "none";
-    }
+    showDropdown(wagonInput, matches.map(m => ({ display: `${m} (Rev: ${wagonsDB[m] || "N/A"})`, value: m })), (val) => {
+      wagonInput.value = val;
+      $("revision_date").value = wagonsDB[val];
+    });
   } else {
-    wagonDropdown.style.display = "none";
+    if (activeDropdown) activeDropdown.style.display = "none";
   }
 });
 
@@ -153,7 +144,7 @@ function renderBefore() {
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
+      <td><input type="text" inputmode="numeric" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
       <td>${gcuSelect(r.reason, i)}</td>
     </tr>`).join("");
   tb.querySelectorAll(".before-input").forEach(inp => {
@@ -197,9 +188,10 @@ function renderAfter() {
   
   tb.innerHTML = afterData.map((r, i) => {
     const s = computeStatus(i);
+    // Set type="text" and inputmode="numeric" to stop Safari auto-filling wagon numbers
     return `<tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
+      <td><input type="text" inputmode="numeric" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
       <td class="status-cell ${s.cls}">${s.text}</td>
     </tr>`;
   }).join("");
@@ -229,8 +221,7 @@ function renderAfter() {
           updateAfterStatus(i);
         });
       } else {
-        const dd = e.target.parentNode.querySelector(".custom-dropdown");
-        if (dd) dd.style.display = "none";
+        if (activeDropdown) activeDropdown.style.display = "none";
       }
     };
 
