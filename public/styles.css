@@ -20,13 +20,53 @@ body {
 .logo { height: 40px; background: #fff; padding: 4px; border-radius: 6px; }
 .topbar h1 { font-size: 1.1rem; margin: 0; }
 
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .actions button, .save-bar button, .data-table button {
   cursor: pointer; border: 1px solid #c8d2da; background: #fff; color: #0b3d5c;
-  padding: 6px 12px; border-radius: 6px; font-size: 0.9rem;
-  transition: background 0.15s ease, transform 0.05s ease;
+  padding: 7px 13px; border-radius: 6px; font-size: 0.9rem; font-weight: 600;
+  transition: background 0.15s ease, transform 0.05s ease, filter 0.15s ease;
 }
-.actions button:hover { background: #e8eef3; }
+.actions button:hover { filter: brightness(0.95); }
 .actions button:active { transform: scale(0.97); }
+
+/* Colorful Topbar Action Buttons */
+.actions button.btn-new {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+.actions button.btn-new:hover {
+  background: #15803d;
+}
+
+.actions button.btn-saved {
+  background: #eab308;
+  border-color: #ca8a04;
+  color: #1e293b;
+}
+.actions button.btn-saved:hover {
+  background: #ca8a04;
+}
+
+.actions button.btn-print {
+  background: #ec4899;
+  border-color: #db2777;
+  color: #ffffff;
+}
+.actions button.btn-print:hover {
+  background: #db2777;
+}
+
+.actions button.btn-logout {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+.actions button.btn-logout:hover {
+  background: #b91c1c;
+}
+
 .save-bar button.primary { background: #0b8a4f; color: #fff; border-color: #0b8a4f; }
 .save-bar button.primary:hover { background: #096f40; }
 
@@ -85,7 +125,7 @@ input:focus, select:focus { outline: 2px solid #0b8a4f33; border-color: #0b8a4f;
 /* ---------- HEADER LINKS ---------- */
 .btn-link {
   display: inline-block; text-decoration: none; color: #0b3d5c; background: #fff;
-  border: 1px solid #c8d2da; padding: 6px 12px; border-radius: 6px; font-size: 0.9rem;
+  border: 1px solid #c8d2da; padding: 7px 13px; border-radius: 6px; font-size: 0.9rem; font-weight: 600;
 }
 .btn-link:hover { background: #e8eef3; }
 
