@@ -4,18 +4,19 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Admin - GroupeCAT Wheelset Record</title>
-<link rel="icon" type="image/png" href="logo.png" />
-<link rel="stylesheet" href="styles.css" />
+<link rel="icon" type="image/x-icon" href="favicon.ico" />
+<link rel="icon" type="image/png" href="wagon-wheels-logo.png" />
+<link rel="stylesheet" href="styles.css?v=113" />
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <img src="logo.png" alt="GroupeCAT Logo" class="logo" />
+    <img src="wagon-wheels-logo.png" alt="Railway Wagon Wheels" class="logo" />
     <h1>User Administration</h1>
   </div>
   <div class="actions">
     <a href="/" class="btn-link">Back to App</a>
-    <button id="logoutBtn">Logout</button>
+    <button type="button" id="logoutBtn" class="btn-logout">Logout</button>
   </div>
 </header>
 
@@ -32,7 +33,7 @@
         </select>
       </label>
     </div>
-    <button id="createBtn" class="primary">Create User</button>
+    <button type="button" id="createBtn" class="primary">Create User</button>
     <span id="createMsg"></span>
   </section>
 
@@ -67,8 +68,8 @@ function renderUsers(rows) {
       <td>${u.is_admin ? "Yes" : "No"}</td>
       <td>${u.created_at || ""}</td>
       <td>
-        <button data-reset="${u.id}">Reset Password</button>
-        <button data-del="${u.id}">Delete</button>
+        <button type="button" data-reset="${u.id}">Reset Password</button>
+        <button type="button" data-del="${u.id}">Delete</button>
       </td>
     </tr>`).join("");
   tb.querySelectorAll("[data-reset]").forEach(b => b.onclick = async () => {
