@@ -37,23 +37,38 @@ const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
   }
 })();
 
-// ---------- DATA LOADING ----------
+// ---------- DATA LOADING (WITH REGEX CLEANING) ----------
 async function loadDatabases() {
   try {
+    // Load Wagons
     const wRes = await fetch('wagons.csv');
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split('\n').map(l => l.trim()).filter(l => l);
       wLines.slice(1).forEach(line => {
         const parts = line.split(',');
-        if (parts.length >= 2) wagonsDB[parts[0].trim()] = parts[1].trim();
+        if (parts.length >= 1) {
+          // This Regex destroys quotes, BOMs, and spaces. It keeps only letters, numbers, and dashes.
+          const wagonNo = parts[0].replace(/[^a-zA-Z0-9-]/g, '');
+          // Clean the date too, keeping only numbers and dashes
+          const revDate = parts[1] ? parts[1].replace(/[^0-9-]/g, '') : ""; 
+          
+          if (wagonNo) {
+            wagonsDB[wagonNo] = revDate;
+          }
+        }
       });
     }
+    
+    // Load Wheelsets
     const wsRes = await fetch('wheelsets.csv');
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split('\n').map(l => l.trim()).filter(l => l);
-      wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].trim()).filter(l => l);
+      wheelsetsDB = wsLines.slice(1).map(l => {
+        return l.split(',')[0].replace(/[^a-zA-Z0-9-]/g, '');
+      }).filter(l => l);
+      
       $("wheelsetList").innerHTML = wheelsetsDB.map(w => `<option value="${w}">`).join("");
     }
   } catch (err) {
@@ -65,18 +80,21 @@ function getCleanDigits(str) {
   return String(str).replace(/[^0-9]/g, '');
 }
 
+// Search Wagon Logic
 $("wagon_no").addEventListener("input", (e) => {
   const inputVal = e.target.value.trim();
   const cleanInput = getCleanDigits(inputVal);
   const list = $("wagonList");
   list.innerHTML = "";
 
+  // Exact match (fill revision date)
   if (wagonsDB[inputVal]) {
     $("revision_date").value = wagonsDB[inputVal];
   } else {
     $("revision_date").value = "";
   }
 
+  // Dropdown suggestions (last 3 digits)
   if (cleanInput.length >= 3) {
     const searchSeq = cleanInput.slice(-3);
     const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
