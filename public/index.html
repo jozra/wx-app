@@ -29,10 +29,11 @@
   </div>
 
   <datalist id="wagonList"></datalist>
+  <div id="datalist-container" style="display:none;"></div>
 
   <section class="grid-3 card">
     <label>Wagon No.
-      <input id="wagon_no" type="tel" list="wagonList" placeholder="Type last 3 digits..." autocomplete="off" />
+      <input id="wagon_no" type="tel" list="wagonList" placeholder="Type last 3 digits..." autocomplete="new-password" />
     </label>
     <label>Lieu / Location
       <select id="location">
@@ -146,9 +147,6 @@
   </table>
 </main>
 
-<!-- Container to hold unique datalists for wheelsets -->
-<div id="datalist-container" style="display:none;"></div>
-
-<script src="app.js?v=108"></script>
+<script src="app.js?v=109"></script>
 </body>
 </html>
