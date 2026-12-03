@@ -28,9 +28,13 @@
     <h2>Record of Wheel Exchanges &amp; Brake Equipment Details</h2>
   </div>
 
+  <!-- THE DATALISTS -->
+  <datalist id="wagonList"></datalist>
+  <datalist id="wheelsetList"></datalist>
+
   <section class="grid-3 card">
     <label>Wagon No.
-      <input id="wagon_no" type="tel" placeholder="Type last 3 digits..." autocomplete="off" />
+      <input id="wagon_no" type="tel" list="wagonList" placeholder="Type last 3 digits..." autocomplete="off" />
     </label>
     <label>Lieu / Location
       <select id="location">
@@ -144,6 +148,6 @@
   </table>
 </main>
 
-<script src="app.js?v=102"></script>
+<script src="app.js?v=104"></script>
 </body>
 </html>
