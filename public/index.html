@@ -1,347 +1,363 @@
-const AXLES = ["1-2","3-4","5-6","7-8","9-10","11-12","13-14","15-16"];
-const BRAKE_ITEMS = ["Distributor","Regulator","Brake Cylinder","DP Valve","Reservoir Tank"];
-const GCU_CODES = [
-  ["1.2.1","Groove marking"],["1.2.2","Thermal overload"],["1.3.1","Tyre width greater than 140 mm"],
-  ["1.3.3","Wheel flat"],["1.3.4","Build-up of metal"],["1.3.5","Cavities"],
-  ["1.3.6","Cracks and notches"],["1.3.7","Deposits of oil/paint on wheel web"],
-  ["1.4.1","Flange height and thickness"],["1.4.4","Burrs or sharp edges on guide face"],
-  ["1.6.1","Damaged axle"],["1.7.2","Signs of wheel out of round (DT)"]
-];
-
-let currentId = null;
-let beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
-let afterData  = AXLES.map(a => ({ axle: a, number: "" }));
-let brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
-
-let wagonsDB = {};
-let wheelsetsDB = [];
-
-const $ = id => document.getElementById(id);
-const escapeAttr = s => String(s || "").replace(/"/g, "&quot;");
-
-// ---------- AUTH SESSION CHECK ----------
-(async () => {
-  try {
-    const r = await fetch("/api/me");
-    if (r.status === 401) { window.location.href = "/login.html"; return; }
-    const data = await r.json();
-    if (data.is_admin) {
-      const adminBtn = document.getElementById("adminBtn");
-      if (adminBtn) adminBtn.style.display = "inline-block";
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GCU Wheelset & Brake Inspection — GroupeCAT UK</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #0f4c81;
+      --primary-hover: #0a355c;
+      --success: #15803d;
+      --danger: #b91c1c;
+      --exchanged-bg: #fef3c7;
+      --exchanged-text: #92400e;
+      --unchanged-bg: #ecfdf5;
+      --unchanged-text: #166534;
     }
-  } catch { window.location.href = "/login.html"; }
-})();
 
-// ---------- DATA LOADING ----------
-async function loadDatabases() {
-  try {
-    const wRes = await fetch('wagons.csv?v=113');
-    if (wRes.ok) {
-      const wText = await wRes.text();
-      const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
-      wLines.slice(1).forEach(line => {
-        const parts = line.split(',');
-        if (parts.length >= 1) {
-          const wagonNo = parts[0].replace(/[^a-zA-Z0-9-]/g, '');
-          const revDate = parts[1] ? parts[1].replace(/[^0-9-]/g, '') : ""; 
-          if (wagonNo) wagonsDB[wagonNo] = revDate;
-        }
-      });
+    * {
+      box-sizing: border-box;
     }
-    
-    const wsRes = await fetch('wheelsets.csv?v=113');
-    if (wsRes.ok) {
-      const wsText = await wsRes.text();
-      const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
-      wheelsetsDB = wsLines.slice(1).map(l => l.split(',')[0].replace(/[^a-zA-Z0-9-]/g, '')).filter(l => l);
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
     }
-  } catch (err) { console.warn("CSV databases not loaded.", err); }
-}
 
-function getCleanDigits(str) { return String(str).replace(/[^0-9]/g, ''); }
+    .topbar {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
 
-// ---------- FLOATING CUSTOM DROPDOWN ----------
-let activeDropdown = null;
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
 
-function showDropdown(inputEl, matches, onSelect) {
-  // Hide any existing dropdown
-  if (activeDropdown) activeDropdown.style.display = "none";
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
 
-  // Create a fresh dropdown appended to <body> to prevent table clipping
-  const dropdown = document.createElement("div");
-  dropdown.className = "custom-dropdown";
-  document.body.appendChild(dropdown);
-  activeDropdown = dropdown;
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
 
-  if (matches.length === 0) return;
+    button:hover {
+      background: #f1f5f9;
+    }
 
-  // Calculate position right below the input field
-  const rect = inputEl.getBoundingClientRect();
-  dropdown.style.position = "absolute";
-  dropdown.style.top = (rect.bottom + window.scrollY) + "px";
-  dropdown.style.left = (rect.left + window.scrollX) + "px";
-  dropdown.style.width = rect.width + "px";
-  dropdown.style.display = "block";
+    button.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
 
-  matches.forEach(m => {
-    const item = document.createElement("div");
-    item.className = "custom-dropdown-item";
-    item.textContent = m.display;
-    
-    // pointerdown fires before blur, preventing the iOS keyboard from closing first
-    item.onpointerdown = (ev) => {
-      ev.preventDefault(); 
-      onSelect(m.value);
-      dropdown.style.display = "none";
-    };
-    dropdown.appendChild(item);
-  });
-}
+    button.primary:hover {
+      background: #0369a1;
+    }
 
-// Close dropdowns when tapping elsewhere
-document.addEventListener("pointerdown", (e) => {
-  if (activeDropdown && !e.target.closest(".custom-dropdown") && !e.target.closest("input")) {
-    activeDropdown.style.display = "none";
-  }
-});
+    .container {
+      max-width: 1120px;
+      margin: 18px auto;
+      padding: 0 14px 40px;
+    }
 
-// Recalculate position on scroll/resize
-window.addEventListener("scroll", () => { if (activeDropdown) activeDropdown.style.display = "none"; }, true);
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
 
-// ---------- WAGON SEARCH ----------
-const wagonInput = $("wagon_no");
-wagonInput.addEventListener("input", (e) => {
-  const inputVal = e.target.value.trim();
-  const cleanInput = getCleanDigits(inputVal);
-  
-  if (wagonsDB[inputVal]) {
-    $("revision_date").value = wagonsDB[inputVal];
-  } else {
-    $("revision_date").value = "";
-  }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
 
-  if (cleanInput.length >= 3) {
-    const searchSeq = cleanInput.slice(-3);
-    const matches = Object.keys(wagonsDB).filter(w => getCleanDigits(w).endsWith(searchSeq));
-    showDropdown(wagonInput, matches.map(m => ({ display: `${m} (Rev: ${wagonsDB[m] || "N/A"})`, value: m })), (val) => {
-      wagonInput.value = val;
-      $("revision_date").value = wagonsDB[val];
-    });
-  } else {
-    if (activeDropdown) activeDropdown.style.display = "none";
-  }
-});
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
 
-// ---------- RENDER TABLES ----------
-function gcuSelect(value, idx) {
-  const opts = ['<option value="">—</option>'].concat(GCU_CODES.map(([c, d]) => `<option value="${c}" ${c === value ? "selected" : ""}>${c} – ${d}</option>`));
-  return `<select class="gcu-select" data-i="${idx}" data-f="reason">${opts.join("")}</select>`;
-}
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
 
-function renderBefore() {
-  const tb = $("beforeTable").querySelector("tbody");
-  if (!tb) return;
-  tb.innerHTML = beforeData.map((r, i) => `
-    <tr>
-      <td>${r.axle}</td>
-      <td><input type="text" inputmode="numeric" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type number..." autocomplete="off" /></td>
-      <td>${gcuSelect(r.reason, i)}</td>
-    </tr>`).join("");
-  tb.querySelectorAll(".before-input").forEach(inp => {
-    inp.oninput = e => {
-      const i = +e.target.dataset.i;
-      const val = e.target.value;
-      beforeData[i].number = val;
-      const afterInput = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .after-input`);
-      if (afterInput && afterInput.dataset.touched !== "true") {
-        afterData[i].number = val;
-        afterInput.value = val;
-        updateAfterStatus(i);
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      background: #ffffff;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+
+    td input, td select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font: inherit;
+      background: #ffffff;
+    }
+
+    .status-cell {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-exchanged {
+      background: var(--exchanged-bg);
+      color: var(--exchanged-text);
+    }
+
+    .status-unchanged {
+      background: var(--unchanged-bg);
+      color: var(--unchanged-text);
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #saveMsg {
+      font-weight: 600;
+      color: var(--success);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Floating dropdown used by app.js */
+    .custom-dropdown {
+      display: none;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+      z-index: 9999;
+    }
+
+    .custom-dropdown-item {
+      padding: 8px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.9rem;
+    }
+
+    .custom-dropdown-item:last-child {
+      border-bottom: none;
+    }
+
+    .custom-dropdown-item:hover,
+    .custom-dropdown-item:active {
+      background: #e0f2fe;
+    }
+
+    @media print {
+      .topbar, .no-print, .nav-actions, .footer-bar button {
+        display: none !important;
       }
-    };
-  });
-  tb.querySelectorAll("select").forEach(sel => {
-    sel.onchange = e => { beforeData[+e.target.dataset.i].reason = e.target.value; };
-  });
-}
-
-function computeStatus(i) {
-  const b = beforeData[i].number.trim();
-  const a = afterData[i].number.trim();
-  if (!b && !a) return { text: "", cls: "" };
-  if (b === a) return { text: "Unchanged", cls: "status-unchanged" };
-  return { text: `Exchanged (${b || "∅"} → ${a || "∅"})`, cls: "status-exchanged" };
-}
-
-function updateAfterStatus(i) {
-  const cell = document.querySelector(`#afterTable tbody tr:nth-child(${i+1}) .status-cell`);
-  if (cell) {
-    const s = computeStatus(i);
-    cell.textContent = s.text;
-    cell.className = "status-cell " + s.cls;
-  }
-}
-
-function renderAfter() {
-  const tb = $("afterTable").querySelector("tbody");
-  if (!tb) return;
-  
-  tb.innerHTML = afterData.map((r, i) => {
-    const s = computeStatus(i);
-    // Set type="text" and inputmode="numeric" to stop Safari auto-filling wagon numbers
-    return `<tr>
-      <td>${r.axle}</td>
-      <td><input type="text" inputmode="numeric" class="after-input" data-i="${i}" value="${escapeAttr(r.number)}" placeholder="Tap to change..." autocomplete="off" /></td>
-      <td class="status-cell ${s.cls}">${s.text}</td>
-    </tr>`;
-  }).join("");
-
-  tb.querySelectorAll(".after-input").forEach(inp => {
-    inp.onfocus = e => {
-      const i = +e.target.dataset.i;
-      if (e.target.dataset.touched !== "true" && e.target.value.trim() === beforeData[i].number.trim() && e.target.value !== "") {
-        e.target.dataset.prevValue = e.target.value;
-        e.target.value = "";
+      body {
+        background: #ffffff;
       }
-    };
-    
-    inp.oninput = e => {
-      const i = +e.target.dataset.i;
-      e.target.dataset.touched = "true";
-      afterData[i].number = e.target.value;
-      updateAfterStatus(i);
-      
-      const cleanInput = getCleanDigits(e.target.value);
-      if (cleanInput.length >= 3) {
-        const searchSeq = cleanInput.slice(-3);
-        const matches = wheelsetsDB.filter(w => getCleanDigits(w).endsWith(searchSeq));
-        showDropdown(e.target, matches.map(m => ({ display: m, value: m })), (val) => {
-          e.target.value = val;
-          afterData[i].number = val;
-          updateAfterStatus(i);
-        });
-      } else {
-        if (activeDropdown) activeDropdown.style.display = "none";
+      .card {
+        box-shadow: none;
+        border: 1px solid #94a3b8;
+        break-inside: avoid;
       }
-    };
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">GCU Inspection — GroupeCAT UK</div>
+    <nav class="nav-actions">
+      <button type="button" id="newBtn" class="primary">New Record</button>
+      <button type="button" id="listBtn">Saved Records</button>
+      <a id="adminBtn" href="/admin.html" style="display:none; color:#ffffff; text-decoration:none; padding:6px 10px; border:1px solid rgba(255,255,255,0.4); border-radius:6px;">Admin</a>
+      <button type="button" id="logoutBtn">Logout</button>
+    </nav>
+  </header>
 
-    inp.onblur = e => {
-      const i = +e.target.dataset.i;
-      if (e.target.value.trim() === "" && e.target.dataset.prevValue !== undefined) {
-        e.target.value = e.target.dataset.prevValue;
-        afterData[i].number = e.target.dataset.prevValue;
-        e.target.dataset.touched = "false";
-        delete e.target.dataset.prevValue;
-        updateAfterStatus(i);
-      }
-    };
-  });
-}
+  <main class="container">
+    <section id="formView">
+      <div class="card">
+        <h2>Wagon &amp; Workshop Details</h2>
+        <div class="grid-form">
+          <div class="field">
+            <label for="wagon_no">Wagon Number</label>
+            <input type="text" id="wagon_no" autocomplete="off" placeholder="Enter wagon number..." />
+          </div>
+          <div class="field">
+            <label for="location">Location</label>
+            <input type="text" id="location" placeholder="Site / siding / track" />
+          </div>
+          <div class="field">
+            <label for="revision_date">Revision Date</label>
+            <input type="text" id="revision_date" placeholder="Auto-filled or YYYY-MM-DD" />
+          </div>
+          <div class="field">
+            <label for="entry_date">Entry Date</label>
+            <input type="date" id="entry_date" />
+          </div>
+          <div class="field">
+            <label for="exit_date">Exit Date</label>
+            <input type="date" id="exit_date" />
+          </div>
+          <div class="field">
+            <label for="technician1">Technician 1</label>
+            <input type="text" id="technician1" />
+          </div>
+          <div class="field">
+            <label for="technician2">Technician 2</label>
+            <input type="text" id="technician2" />
+          </div>
+        </div>
+      </div>
 
-function renderBrake() {
-  const tb = $("brakeTable").querySelector("tbody");
-  if (!tb) return;
-  tb.innerHTML = brakeData.map((r, i) => `
-    <tr>
-      <td>${r.item}</td>
-      <td><input type="date" data-i="${i}" data-f="date" value="${r.date}" /></td>
-      <td><input type="text" data-i="${i}" data-f="comments" value="${escapeAttr(r.comments)}" /></td>
-    </tr>`).join("");
-  tb.querySelectorAll("input").forEach(inp => {
-    inp.oninput = e => { brakeData[+e.target.dataset.i][e.target.dataset.f] = e.target.value; };
-  });
-}
+      <div class="card">
+        <h2>Wheelsets Before Inspection (GCU Defect Codes)</h2>
+        <div class="table-wrap">
+          <table id="beforeTable">
+            <thead>
+              <tr>
+                <th>Axle Position</th>
+                <th>Wheelset Number</th>
+                <th>GCU Code / Reason</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
-function collectForm() {
-  return {
-    wagon_no: $("wagon_no").value, location: $("location").value, revision_date: $("revision_date").value,
-    entry_date: $("entry_date").value, exit_date: $("exit_date").value, workshop: "GroupeCAT UK",
-    before_wheelsets: beforeData, after_wheelsets: afterData, brake_equipment: brakeData,
-    technician1: $("technician1").value, technician2: $("technician2").value
-  };
-}
+      <div class="card">
+        <h2>Wheelsets After / Exchange Status</h2>
+        <div class="table-wrap">
+          <table id="afterTable">
+            <thead>
+              <tr>
+                <th>Axle Position</th>
+                <th>Wheelset Number</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
-function fillForm(rec) {
-  currentId = rec.id;
-  $("wagon_no").value = rec.wagon_no || ""; $("location").value = rec.location || "";
-  $("revision_date").value = rec.revision_date || ""; $("entry_date").value = rec.entry_date || "";
-  $("exit_date").value = rec.exit_date || ""; $("technician1").value = rec.technician1 || "";
-  $("technician2").value = rec.technician2 || "";
+      <div class="card">
+        <h2>Brake Equipment</h2>
+        <div class="table-wrap">
+          <table id="brakeTable">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Date</th>
+                <th>Comments</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
-  const parse = (str) => { try { return JSON.parse(str); } catch(e) { return []; } };
-  const bArr = parse(rec.before_wheelsets), aArr = parse(rec.after_wheelsets), brArr = parse(rec.brake_equipment);
+      <div class="card footer-bar">
+        <button type="button" id="saveBtn" class="primary">Save Record</button>
+        <button type="button" id="printBtn">Print</button>
+        <span id="saveMsg" role="status" aria-live="polite"></span>
+      </div>
+    </section>
 
-  beforeData = AXLES.map((a, i) => bArr[i] || { axle: a, number: "", reason: "" });
-  afterData  = AXLES.map((a, i) => aArr[i] || { axle: a, number: "" });
-  brakeData  = BRAKE_ITEMS.map((it, i) => brArr[i] || { item: it, date: "", comments: "" });
+    <section id="listView" class="card hidden">
+      <h2>Saved Inspection Records</h2>
+      <div class="table-wrap">
+        <table id="recordsTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Wagon No</th>
+              <th>Location</th>
+              <th>Entry Date</th>
+              <th>Exit Date</th>
+              <th>Workshop</th>
+              <th>Created At</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
-  renderBefore(); renderAfter(); renderBrake();
-  document.querySelectorAll("#afterTable .after-input").forEach((el, i) => {
-    if (afterData[i].number.trim() !== beforeData[i].number.trim() && afterData[i].number.trim() !== "") el.dataset.touched = "true";
-  });
-}
-
-function resetForm() {
-  currentId = null;
-  ["wagon_no","location","revision_date","entry_date","exit_date","technician1","technician2"].forEach(id => $(id).value = "");
-  beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
-  afterData  = AXLES.map(a => ({ axle: a, number: "" }));
-  brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
-  renderBefore(); renderAfter(); renderBrake();
-  $("saveMsg").textContent = "";
-}
-
-async function saveRecord() {
-  const body = collectForm();
-  const url = currentId ? `/api/records/${currentId}` : "/api/records";
-  const method = currentId ? "PUT" : "POST";
-  try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (res.ok) {
-      if (!currentId && data.id) currentId = data.id;
-      $("saveMsg").textContent = "Saved ✓";
-      setTimeout(() => $("saveMsg").textContent = "", 2500);
-    } else { $("saveMsg").textContent = "Error: " + (data.error || res.status); }
-  } catch (err) { $("saveMsg").textContent = "Network Error"; }
-}
-
-async function loadList() {
-  const res = await fetch("/api/records");
-  if (res.status === 401) { window.location.href = "/login.html"; return; }
-  const rows = await res.json();
-  const tb = $("recordsTable").querySelector("tbody");
-  tb.innerHTML = rows.map(r => `
-    <tr>
-      <td>${r.id}</td><td>${r.wagon_no || ""}</td><td>${r.location || ""}</td>
-      <td>${r.entry_date || ""}</td><td>${r.exit_date || ""}</td><td>${r.workshop || ""}</td>
-      <td>${r.created_at || ""}</td>
-      <td><button data-open="${r.id}">Open</button><button data-del="${r.id}">Delete</button></td>
-    </tr>`).join("");
-  tb.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
-    const res = await fetch(`/api/records/${b.dataset.open}`);
-    fillForm(await res.json()); showForm();
-  });
-  tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this record?")) return;
-    await fetch(`/api/records/${b.dataset.del}`, { method: "DELETE" }); loadList();
-  });
-}
-
-function showForm() { $("formView").classList.remove("hidden"); $("listView").classList.add("hidden"); }
-function showList() { $("listView").classList.remove("hidden"); $("formView").classList.add("hidden"); loadList(); }
-
-$("newBtn").onclick = () => { resetForm(); showForm(); };
-$("listBtn").onclick = showList;
-$("saveBtn").onclick = saveRecord;
-$("printBtn").onclick = () => window.print();
-
-const logoutBtn = document.getElementById("logoutBtn");
-if (logoutBtn) {
-  logoutBtn.onclick = async () => { await fetch("/api/logout", { method: "POST" }); window.location.href = "/login.html"; };
-}
-
-resetForm();
-loadDatabases();
-<script src="app.js?v=114"></script>
-<script type="text/javascript" src="app.js?v=115"></script>
+  <script src="app.js?v=116"></script>
+</body>
+</html>
