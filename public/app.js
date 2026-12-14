@@ -305,7 +305,7 @@ function renderBefore() {
   tb.innerHTML = beforeData.map((r, i) => `
     <tr>
       <td>${r.axle}</td>
-      <td><input type="tel" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type last 3 digits..." autocomplete="off" /></td>
+      <td><input type="tel" class="before-input" data-i="${i}" data-f="number" value="${escapeAttr(r.number)}" placeholder="Type wheelset number" autocomplete="off" /></td>
       <td>${gcuSelect(r.reason, i)}</td>
     </tr>`).join("");
 
