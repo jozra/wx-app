@@ -531,12 +531,28 @@ async function exportRecordAsPdf(recordId, recordName) {
   }
 }
 
+function parseTimestamp(val) {
+  if (!val) return 0;
+  const normalized = String(val).trim().replace(" ", "T");
+  const ts = Date.parse(normalized);
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
 async function loadList() {
   const res = await fetch("/api/records");
   if (res.status === 401) { window.location.href = "/login.html"; return; }
   const rows = await res.json();
+
+  const sortedRows = Array.isArray(rows)
+    ? [...rows].sort((a, b) => {
+        const timeDiff = parseTimestamp(b.created_at) - parseTimestamp(a.created_at);
+        if (timeDiff !== 0) return timeDiff;
+        return (Number(b.id) || 0) - (Number(a.id) || 0);
+      })
+    : [];
+
   const tb = $("recordsTable").querySelector("tbody");
-  tb.innerHTML = rows.map(r => {
+  tb.innerHTML = sortedRows.map(r => {
     const wagon = (r.wagon_no || "Unknown").trim();
     const datePart = (r.entry_date || (r.created_at ? r.created_at.split(" ")[0] : "") || "no-date").trim();
     const recordName = `${wagon}_${datePart}`;
@@ -586,14 +602,6 @@ function showList() {
 $("newBtn").onclick = () => { resetForm(); showForm(); };
 $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
-$("printBtn").onclick = () => {
-  const wagon = ($("wagon_no")?.value || "Record").trim();
-  const datePart = ($("entry_date")?.value || new Date().toISOString().slice(0, 10)).trim();
-  const prevTitle = document.title;
-  document.title = `${wagon}_${datePart}`;
-  window.print();
-  document.title = prevTitle;
-};
 
 const logoutBtn = $("logoutBtn");
 if (logoutBtn) {
