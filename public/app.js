@@ -46,7 +46,7 @@ async function loadDatabases() {
   const nextWheelsets = new Set();
 
   try {
-    const wRes = await fetch("wagons.csv?v=113", { cache: "no-store" });
+    const wRes = await fetch("wagons.csv?v=115", { cache: "no-store" });
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -63,7 +63,7 @@ async function loadDatabases() {
   }
 
   try {
-    const wsRes = await fetch("wheelsets.csv?v=113", { cache: "no-store" });
+    const wsRes = await fetch("wheelsets.csv?v=115", { cache: "no-store" });
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -510,18 +510,52 @@ async function saveRecord() {
   }
 }
 
+async function exportRecordAsPdf(recordId, recordName) {
+  try {
+    const res = await fetch(`/api/records/${recordId}`);
+    if (res.status === 401) { window.location.href = "/login.html"; return; }
+    const rec = await res.json();
+
+    fillForm(rec);
+    showForm();
+
+    const prevTitle = document.title;
+    document.title = recordName;
+
+    setTimeout(() => {
+      window.print();
+      document.title = prevTitle;
+    }, 150);
+  } catch (err) {
+    alert("Failed to load record for PDF export.");
+  }
+}
+
 async function loadList() {
   const res = await fetch("/api/records");
   if (res.status === 401) { window.location.href = "/login.html"; return; }
   const rows = await res.json();
   const tb = $("recordsTable").querySelector("tbody");
-  tb.innerHTML = rows.map(r => `
-    <tr>
-      <td>${r.id}</td><td>${r.wagon_no || ""}</td><td>${r.location || ""}</td>
-      <td>${r.entry_date || ""}</td><td>${r.exit_date || ""}</td><td>${r.workshop || ""}</td>
-      <td>${r.created_at || ""}</td>
-      <td><button type="button" data-open="${r.id}">Open</button><button type="button" data-del="${r.id}">Delete</button></td>
-    </tr>`).join("");
+  tb.innerHTML = rows.map(r => {
+    const wagon = (r.wagon_no || "Unknown").trim();
+    const datePart = (r.entry_date || (r.created_at ? r.created_at.split(" ")[0] : "") || "no-date").trim();
+    const recordName = `${wagon}_${datePart}`;
+
+    return `
+      <tr>
+        <td><strong>${recordName}</strong></td>
+        <td>${r.wagon_no || ""}</td>
+        <td>${r.location || ""}</td>
+        <td>${r.entry_date || ""}</td>
+        <td>${r.exit_date || ""}</td>
+        <td>${r.workshop || ""}</td>
+        <td>${r.created_at || ""}</td>
+        <td style="white-space: nowrap;">
+          <button type="button" data-open="${r.id}">Open</button>
+          <button type="button" data-pdf="${r.id}" data-name="${escapeAttr(recordName)}" style="margin-left: 6px; background: #ec4899; color: #fff; border-color: #db2777;">Export PDF</button>
+        </td>
+      </tr>`;
+  }).join("");
 
   tb.querySelectorAll("[data-open]").forEach(b => {
     b.onclick = async () => {
@@ -531,12 +565,8 @@ async function loadList() {
     };
   });
 
-  tb.querySelectorAll("[data-del]").forEach(b => {
-    b.onclick = async () => {
-      if (!confirm("Delete this record?")) return;
-      await fetch(`/api/records/${b.dataset.del}`, { method: "DELETE" });
-      loadList();
-    };
+  tb.querySelectorAll("[data-pdf]").forEach(b => {
+    b.onclick = () => exportRecordAsPdf(b.dataset.pdf, b.dataset.name);
   });
 }
 
@@ -556,7 +586,14 @@ function showList() {
 $("newBtn").onclick = () => { resetForm(); showForm(); };
 $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
-$("printBtn").onclick = () => window.print();
+$("printBtn").onclick = () => {
+  const wagon = ($("wagon_no")?.value || "Record").trim();
+  const datePart = ($("entry_date")?.value || new Date().toISOString().slice(0, 10)).trim();
+  const prevTitle = document.title;
+  document.title = `${wagon}_${datePart}`;
+  window.print();
+  document.title = prevTitle;
+};
 
 const logoutBtn = $("logoutBtn");
 if (logoutBtn) {
