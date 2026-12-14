@@ -46,7 +46,7 @@ async function loadDatabases() {
   const nextWheelsets = new Set();
 
   try {
-    const wRes = await fetch("wagons.csv?v=115", { cache: "no-store" });
+    const wRes = await fetch("wagons.csv?v=116", { cache: "no-store" });
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -63,7 +63,7 @@ async function loadDatabases() {
   }
 
   try {
-    const wsRes = await fetch("wheelsets.csv?v=115", { cache: "no-store" });
+    const wsRes = await fetch("wheelsets.csv?v=116", { cache: "no-store" });
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -487,6 +487,14 @@ function resetForm() {
   if (saveMsg) saveMsg.textContent = "";
 }
 
+function closeRecord() {
+  currentId = null;
+  hideDropdown();
+  const saveMsg = $("saveMsg");
+  if (saveMsg) saveMsg.textContent = "";
+  showList();
+}
+
 async function saveRecord() {
   const body = collectForm();
   const url = currentId ? `/api/records/${currentId}` : "/api/records";
@@ -602,6 +610,11 @@ function showList() {
 $("newBtn").onclick = () => { resetForm(); showForm(); };
 $("listBtn").onclick = showList;
 $("saveBtn").onclick = saveRecord;
+
+const closeBtn = $("closeBtn");
+if (closeBtn) {
+  closeBtn.onclick = closeRecord;
+}
 
 const logoutBtn = $("logoutBtn");
 if (logoutBtn) {
