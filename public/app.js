@@ -628,4 +628,3 @@ if (logoutBtn) {
 setupWagonSearch();
 resetForm();
 loadDatabases();
-
