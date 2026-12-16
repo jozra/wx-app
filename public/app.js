@@ -1,6 +1,10 @@
+### `app.js`
+
+```javascript
 const AXLES = ["1-2","3-4","5-6","7-8","9-10","11-12","13-14","15-16"];
 const BRAKE_ITEMS = ["Distributor","Regulator","Brake Cylinder","DP Valve","Reservoir Tank"];
 const GCU_CODES = [
+  ["0.0.0","POT"],
   ["1.2.1","Groove marking"],["1.2.2","Thermal overload"],["1.3.1","Tyre width greater than 140 mm"],
   ["1.3.3","Wheel flat"],["1.3.4","Build-up of metal"],["1.3.5","Cavities"],
   ["1.3.6","Cracks and notches"],["1.3.7","Deposits of oil/paint on wheel web"],
@@ -46,7 +50,7 @@ async function loadDatabases() {
   const nextWheelsets = new Set();
 
   try {
-    const wRes = await fetch("wagons.csv?v=116", { cache: "no-store" });
+    const wRes = await fetch("wagons.csv?v=117", { cache: "no-store" });
     if (wRes.ok) {
       const wText = await wRes.text();
       const wLines = wText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -63,7 +67,7 @@ async function loadDatabases() {
   }
 
   try {
-    const wsRes = await fetch("wheelsets.csv?v=116", { cache: "no-store" });
+    const wsRes = await fetch("wheelsets.csv?v=117", { cache: "no-store" });
     if (wsRes.ok) {
       const wsText = await wsRes.text();
       const wsLines = wsText.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
@@ -627,3 +631,4 @@ if (logoutBtn) {
 setupWagonSearch();
 resetForm();
 loadDatabases();
+
