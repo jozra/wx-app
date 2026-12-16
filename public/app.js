@@ -9,6 +9,11 @@ const GCU_CODES = [
   ["1.6.1","Damaged axle"],["1.7.2","Signs of wheel out of round (DT)"]
 ];
 
+const DEFAULT_TECHNICIANS = {
+  tech1: "Mark Quinney",
+  tech2: "Ven Yordanov"
+};
+
 let currentId = null;
 let beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
 let afterData  = AXLES.map(a => ({ axle: a, number: "" }));
@@ -474,10 +479,13 @@ function fillForm(rec) {
 function resetForm() {
   currentId = null;
   hideDropdown();
-  ["wagon_no", "location", "revision_date", "entry_date", "exit_date", "technician1", "technician2"].forEach(id => {
+  ["wagon_no", "location", "revision_date", "entry_date", "exit_date"].forEach(id => {
     const el = $(id);
     if (el) el.value = "";
   });
+  if ($("technician1")) $("technician1").value = DEFAULT_TECHNICIANS.tech1;
+  if ($("technician2")) $("technician2").value = DEFAULT_TECHNICIANS.tech2;
+
   beforeData = AXLES.map(a => ({ axle: a, number: "", reason: "" }));
   afterData  = AXLES.map(a => ({ axle: a, number: "" }));
   brakeData  = BRAKE_ITEMS.map(i => ({ item: i, date: "", comments: "" }));
